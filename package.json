@@ -1,0 +1,61 @@
+{
+  "name": "@dispatch9/client-sdk",
+  "version": "1.0.2",
+  "description": "Official Node.js SDK for Dispatch9 API - Complete solution with email/phone client creation, order management, client management, and dual-method authentication",
+  "main": "src/client.js",
+  "types": "src/index.d.ts",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "example": "node examples/basic-usage.js",
+    "example:orders": "node examples/order-management.js",
+    "example:clients": "node examples/client-management.js",
+    "example:complete": "node examples/complete-workflow.js",
+    "example:addresses": "node examples/address-creation-example.js",
+    "example:services": "node examples/service-workers-example.js",
+    "example:tracking": "node examples/query-tracking-example.js",
+    "example:auth": "node examples/client-authentication-example.js",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "dispatch9",
+    "logistics",
+    "delivery",
+    "api",
+    "sdk",
+    "last-mile",
+    "orders",
+    "clients",
+    "delivery-management",
+    "logistics-api"
+  ],
+  "author": "Dispatch9 Team <support@dispatch9.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dispatch9/client-sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/dispatch9/client-sdk/issues"
+  },
+  "homepage": "https://github.com/dispatch9/client-sdk#readme",
+  "files": [
+    "src/",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
+  "dependencies": {
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "dotenv": "^16.3.0",
+    "jest": "^29.7.0"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+} 
