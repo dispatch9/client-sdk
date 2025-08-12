@@ -64,13 +64,19 @@ export interface Item {
 export interface Service {
   serviceCode: string;
   serviceName: string;
-  category: 'cleaning' | 'maintenance' | 'repair' | 'installation' | 'inspection' | 'other';
+  category: string;
   description?: string;
   estimatedDuration?: number;
-  workersRequired: number;
   price: number;
   currency?: string;
-  requirements?: string[];
+  requirements?: Array<string | {
+    type: 'workers' | 'tools' | 'qualifications' | 'equipment';
+    count?: number;
+    workers?: number;
+    numberOfWorkers?: number;
+    description?: string;
+    mandatory?: boolean;
+  }>;
   notes?: string;
   status?: {
     isCompleted?: boolean;

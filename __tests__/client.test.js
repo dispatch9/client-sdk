@@ -148,7 +148,13 @@ describe('Dispatch9Client', () => {
           orderTotal: 10,
           client: 'test',
           hasServices: true,
-          services: [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: 10, workersRequired: 1 }]
+          services: [{ 
+            serviceCode: 'TEST', 
+            serviceName: 'Test', 
+            category: 'other', 
+            price: 10, 
+            requirements: [{ type: 'workers', count: 1 }] 
+          }]
         })).rejects.toThrow('serviceLocation is required when hasServices=true');
       });
 
@@ -205,35 +211,86 @@ describe('Dispatch9Client', () => {
         await expect(client.createOrder(baseOrder))
           .rejects.toThrow('services[0].category is required');
 
-        // Invalid category
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'invalid', price: 10, workersRequired: 1 }];
+        // Invalid category type
+        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 123, price: 10, workersRequired: 1 }];
         await expect(client.createOrder(baseOrder))
-          .rejects.toThrow('services[0].category must be one of: cleaning, maintenance, repair, installation, inspection, other');
+          .rejects.toThrow('services[0].category must be a string');
 
         // Missing price
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', workersRequired: 1 }];
+        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other' }];
         await expect(client.createOrder(baseOrder))
           .rejects.toThrow('services[0].price is required and must be >= 0');
 
         // Invalid price
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: -1, workersRequired: 1 }];
+        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: -1 }];
         await expect(client.createOrder(baseOrder))
           .rejects.toThrow('services[0].price is required and must be >= 0');
 
-        // Missing workersRequired
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: 10 }];
+        // Invalid requirements - missing type
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: [{ count: 2 }] // Missing type
+        }];
         await expect(client.createOrder(baseOrder))
-          .rejects.toThrow('services[0].workersRequired is required and must be between 1 and 10');
+          .rejects.toThrow('services[0].requirements[0].type is required for object requirements');
 
-        // Invalid workersRequired - too low
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: 10, workersRequired: 0 }];
+        // Invalid requirements - invalid type
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: [{ type: 'invalid', count: 2 }]
+        }];
         await expect(client.createOrder(baseOrder))
-          .rejects.toThrow('services[0].workersRequired is required and must be between 1 and 10');
+          .rejects.toThrow('services[0].requirements[0].type must be one of: workers, tools, qualifications, equipment');
 
-        // Invalid workersRequired - too high
-        baseOrder.services = [{ serviceCode: 'TEST', serviceName: 'Test', category: 'other', price: 10, workersRequired: 11 }];
+        // Invalid worker count - too low
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: [{ type: 'workers', count: 0 }]
+        }];
         await expect(client.createOrder(baseOrder))
-          .rejects.toThrow('services[0].workersRequired is required and must be between 1 and 10');
+          .rejects.toThrow('services[0].requirements[0] worker count must be between 1 and 10');
+
+        // Invalid worker count - too high
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: [{ type: 'workers', count: 11 }]
+        }];
+        await expect(client.createOrder(baseOrder))
+          .rejects.toThrow('services[0].requirements[0] worker count must be between 1 and 10');
+
+        // Requirements as string (common error)
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: JSON.stringify([{ type: 'workers', count: 2 }])
+        }];
+        await expect(client.createOrder(baseOrder))
+          .rejects.toThrow('services[0].requirements must be an array, not a string. If you\'re passing JSON, parse it first with JSON.parse()');
+
+        // Requirements as object instead of array
+        baseOrder.services = [{ 
+          serviceCode: 'TEST', 
+          serviceName: 'Test', 
+          category: 'other', 
+          price: 10,
+          requirements: { type: 'workers', count: 2 }
+        }];
+        await expect(client.createOrder(baseOrder))
+          .rejects.toThrow('services[0].requirements must be an array');
       });
     });
 

@@ -233,13 +233,15 @@ Create a new order.
 **Service Schema** (when `hasServices=true`):
 - `serviceCode` (string, required) - Service code/identifier
 - `serviceName` (string, required) - Service name
-- `category` (string, required) - Service category: `cleaning`, `maintenance`, `repair`, `installation`, `inspection`, `other`
+- `category` (string, required) - Service category (any string value for flexible categorization)
 - `description` (string) - Service description
 - `estimatedDuration` (number) - Estimated duration in minutes (default: 60)
-- `workersRequired` (number, required) - Number of workers required (min: 1, max: 10, default: 1)
 - `price` (number, required) - Service price (min: 0)
 - `currency` (string) - Service currency (default: 'USD')
-- `requirements` (Array) - Special equipment, materials, or skills required
+- `requirements` (Array) - Service requirements - can be strings or structured objects:
+  - String requirements: `'Tools'`, `'Safety equipment'`, etc.
+  - Object requirements for workers: `{ type: 'workers', count: 2, description: 'Technicians required' }`
+  - Object requirements for other resources: `{ type: 'tools'|'qualifications'|'equipment', description: 'Details', mandatory: true }`
 - `notes` (string) - Service notes or special instructions
 
 **Example:**
@@ -282,19 +284,25 @@ const serviceOrder = await dispatch9.createOrder({
       category: 'installation',
       description: 'Install washing machine and dryer',
       estimatedDuration: 120,
-      workersRequired: 2, // Requires 2 workers
       price: 199.99,
-      requirements: ['Tools', 'Electrical knowledge'],
+      requirements: [
+        { type: 'workers', count: 2, description: '2 installers required' },
+        'Tools',
+        { type: 'qualifications', description: 'Electrical knowledge', mandatory: true }
+      ],
       notes: 'Customer will be home between 2-4 PM'
     },
     {
       serviceCode: 'CLEAN001',
       serviceName: 'Post-Installation Cleanup',
-      category: 'cleaning',
+      category: 'housekeeping', // Custom category example
       description: 'Clean up installation area',
       estimatedDuration: 30,
-      workersRequired: 1, // Single worker
-      price: 100.00
+      price: 100.00,
+      requirements: [
+        { type: 'workers', count: 1, description: 'Single cleaner' },
+        'Cleaning supplies'
+      ]
     }
   ],
   serviceLocation: '507f1f77bcf86cd799439014', // ID from created address
@@ -302,6 +310,53 @@ const serviceOrder = await dispatch9.createOrder({
   priority: 7
 });
 ```
+
+### 🔧 **Service Requirements & Multiple Jobs**
+
+The new `requirements` array supports both simple string requirements and structured object requirements. When a service specifies multiple workers, the system automatically creates separate jobs for each worker, enabling individual assignment and tracking.
+
+**Requirements Format:**
+```javascript
+requirements: [
+  // String requirements (tools, materials, etc.)
+  'Cleaning supplies',
+  'Safety equipment',
+  
+  // Structured worker requirements
+  { 
+    type: 'workers', 
+    count: 3,                    // Creates 3 separate jobs
+    description: 'Experienced cleaners',
+    mandatory: true 
+  },
+  
+  // Other structured requirements
+  { 
+    type: 'qualifications', 
+    description: 'OSHA certification',
+    mandatory: true 
+  },
+  { 
+    type: 'tools', 
+    description: 'Industrial vacuum cleaners' 
+  },
+  { 
+    type: 'equipment', 
+    description: 'Scaffolding for high areas' 
+  }
+]
+```
+
+**Multiple Job Creation:**
+- Service with `{ type: 'workers', count: 3 }` → Creates 3 separate jobs
+- Service with `{ type: 'workers', count: 1 }` → Creates 1 job  
+- Service with no worker requirement → Creates 1 job (default)
+
+**Benefits:**
+- ✅ Individual job assignment to different workers
+- ✅ Independent tracking and status updates
+- ✅ Flexible resource management
+- ✅ Better scheduling and coordination
 
 #### `updateOrder(orderId, updateData)`
 

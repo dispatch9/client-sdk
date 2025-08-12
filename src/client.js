@@ -233,14 +233,38 @@ class Dispatch9Client {
         if (!service.serviceCode) throw new Error(`services[${index}].serviceCode is required`);
         if (!service.serviceName) throw new Error(`services[${index}].serviceName is required`);
         if (!service.category) throw new Error(`services[${index}].category is required`);
-        if (!['cleaning', 'maintenance', 'repair', 'installation', 'inspection', 'other'].includes(service.category)) {
-          throw new Error(`services[${index}].category must be one of: cleaning, maintenance, repair, installation, inspection, other`);
+        if (typeof service.category !== 'string') {
+          throw new Error(`services[${index}].category must be a string`);
         }
         if (typeof service.price === 'undefined' || service.price < 0) {
           throw new Error(`services[${index}].price is required and must be >= 0`);
         }
-        if (typeof service.workersRequired === 'undefined' || service.workersRequired < 1 || service.workersRequired > 10) {
-          throw new Error(`services[${index}].workersRequired is required and must be between 1 and 10`);
+        
+        // Validate requirements array if provided
+        if (service.requirements !== undefined) {
+          if (typeof service.requirements === 'string') {
+            throw new Error(`services[${index}].requirements must be an array, not a string. If you're passing JSON, parse it first with JSON.parse()`);
+          }
+          if (!Array.isArray(service.requirements)) {
+            throw new Error(`services[${index}].requirements must be an array`);
+          }
+          
+          service.requirements.forEach((req, reqIndex) => {
+            if (typeof req === 'object' && req !== null) {
+              if (!req.type) {
+                throw new Error(`services[${index}].requirements[${reqIndex}].type is required for object requirements`);
+              }
+              if (!['workers', 'tools', 'qualifications', 'equipment'].includes(req.type)) {
+                throw new Error(`services[${index}].requirements[${reqIndex}].type must be one of: workers, tools, qualifications, equipment`);
+              }
+              if (req.type === 'workers') {
+                const workerCount = req.count || req.workers || req.numberOfWorkers;
+                if (!workerCount || workerCount < 1 || workerCount > 10) {
+                  throw new Error(`services[${index}].requirements[${reqIndex}] worker count must be between 1 and 10`);
+                }
+              }
+            }
+          });
         }
       });
     }
@@ -343,14 +367,38 @@ class Dispatch9Client {
         if (!service.serviceCode) throw new Error(`services[${index}].serviceCode is required`);
         if (!service.serviceName) throw new Error(`services[${index}].serviceName is required`);
         if (!service.category) throw new Error(`services[${index}].category is required`);
-        if (!['cleaning', 'maintenance', 'repair', 'installation', 'inspection', 'other'].includes(service.category)) {
-          throw new Error(`services[${index}].category must be one of: cleaning, maintenance, repair, installation, inspection, other`);
+        if (typeof service.category !== 'string') {
+          throw new Error(`services[${index}].category must be a string`);
         }
         if (typeof service.price === 'undefined' || service.price < 0) {
           throw new Error(`services[${index}].price is required and must be >= 0`);
         }
-        if (typeof service.workersRequired === 'undefined' || service.workersRequired < 1 || service.workersRequired > 10) {
-          throw new Error(`services[${index}].workersRequired is required and must be between 1 and 10`);
+        
+        // Validate requirements array if provided
+        if (service.requirements !== undefined) {
+          if (typeof service.requirements === 'string') {
+            throw new Error(`services[${index}].requirements must be an array, not a string. If you're passing JSON, parse it first with JSON.parse()`);
+          }
+          if (!Array.isArray(service.requirements)) {
+            throw new Error(`services[${index}].requirements must be an array`);
+          }
+          
+          service.requirements.forEach((req, reqIndex) => {
+            if (typeof req === 'object' && req !== null) {
+              if (!req.type) {
+                throw new Error(`services[${index}].requirements[${reqIndex}].type is required for object requirements`);
+              }
+              if (!['workers', 'tools', 'qualifications', 'equipment'].includes(req.type)) {
+                throw new Error(`services[${index}].requirements[${reqIndex}].type must be one of: workers, tools, qualifications, equipment`);
+              }
+              if (req.type === 'workers') {
+                const workerCount = req.count || req.workers || req.numberOfWorkers;
+                if (!workerCount || workerCount < 1 || workerCount > 10) {
+                  throw new Error(`services[${index}].requirements[${reqIndex}] worker count must be between 1 and 10`);
+                }
+              }
+            }
+          });
         }
       });
     }

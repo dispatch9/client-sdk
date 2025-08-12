@@ -53,9 +53,12 @@ async function serviceWorkersExample() {
           category: 'cleaning',
           description: 'Standard office cleaning service',
           estimatedDuration: 90,
-          workersRequired: 1, // Single cleaner
           price: 75.00,
-          requirements: ['Cleaning supplies', 'Vacuum cleaner'],
+          requirements: [
+            { type: 'workers', count: 1, description: 'Single cleaner required' },
+            'Cleaning supplies',
+            'Vacuum cleaner'
+          ],
           notes: 'Focus on high-traffic areas'
         }
       ],
@@ -89,9 +92,13 @@ async function serviceWorkersExample() {
           category: 'maintenance',
           description: 'Move heavy furniture and equipment',
           estimatedDuration: 180,
-          workersRequired: 3, // Team of 3 movers
           price: 300.00,
-          requirements: ['Moving equipment', 'Protective gear', 'Dolly'],
+          requirements: [
+            { type: 'workers', count: 3, description: 'Team of 3 movers required' },
+            'Moving equipment',
+            'Protective gear',
+            'Dolly'
+          ],
           notes: 'Heavy lifting required - experienced team needed'
         },
         {
@@ -100,9 +107,13 @@ async function serviceWorkersExample() {
           category: 'installation',
           description: 'Set up workstations and connect equipment',
           estimatedDuration: 120,
-          workersRequired: 2, // 2 technicians
           price: 150.00,
-          requirements: ['Tools', 'Cable management', 'Technical knowledge'],
+          requirements: [
+            { type: 'workers', count: 2, description: '2 technicians required' },
+            'Tools',
+            'Cable management',
+            { type: 'qualifications', description: 'Technical knowledge', mandatory: true }
+          ],
           notes: 'Requires coordination with IT department'
         }
       ],
@@ -115,9 +126,17 @@ async function serviceWorkersExample() {
     console.log(`   Order ID: ${multiWorkerOrder.id}`);
     console.log(`   Services: ${multiWorkerOrder.services.length}`);
     multiWorkerOrder.services.forEach((service, index) => {
-      console.log(`   ${index + 1}. ${service.serviceName}: ${service.workersRequired} workers`);
+      const workerReq = service.requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+      const workerCount = workerReq?.count || workerReq?.workers || workerReq?.numberOfWorkers || 1;
+      console.log(`   ${index + 1}. ${service.serviceName}: ${workerCount} workers`);
     });
-    console.log(`   Total Workers Needed: ${multiWorkerOrder.services.reduce((sum, s) => sum + s.workersRequired, 0)}\n`);
+    
+    const totalMultiWorkers = multiWorkerOrder.services.reduce((sum, service) => {
+      const workerReq = service.requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+      const workerCount = workerReq?.count || workerReq?.workers || workerReq?.numberOfWorkers || 1;
+      return sum + workerCount;
+    }, 0);
+    console.log(`   Total Workers Needed: ${totalMultiWorkers}\n`);
 
     // ==========================================
     // EXAMPLE 3: SPECIALIZED TEAM SERVICE
@@ -138,9 +157,14 @@ async function serviceWorkersExample() {
           category: 'installation',
           description: 'Install new HVAC system with ductwork',
           estimatedDuration: 480, // 8 hours
-          workersRequired: 4, // Specialized HVAC team
           price: 600.00,
-          requirements: ['HVAC tools', 'Electrical equipment', 'Safety gear', 'Certified technicians'],
+          requirements: [
+            { type: 'workers', count: 4, description: 'Specialized HVAC team required' },
+            { type: 'tools', description: 'HVAC tools', mandatory: true },
+            { type: 'equipment', description: 'Electrical equipment', mandatory: true },
+            'Safety gear',
+            { type: 'qualifications', description: 'Certified technicians', mandatory: true }
+          ],
           notes: 'Requires licensed HVAC technicians and electrical work'
         },
         {
@@ -149,9 +173,12 @@ async function serviceWorkersExample() {
           category: 'inspection',
           description: 'Test and certify new HVAC installation',
           estimatedDuration: 60,
-          workersRequired: 1, // Inspector
           price: 200.00,
-          requirements: ['Testing equipment', 'Certification authority'],
+          requirements: [
+            { type: 'workers', count: 1, description: 'Certified inspector required' },
+            { type: 'equipment', description: 'Testing equipment', mandatory: true },
+            { type: 'qualifications', description: 'Certification authority', mandatory: true }
+          ],
           notes: 'Must be performed by certified inspector'
         }
       ],
@@ -163,10 +190,17 @@ async function serviceWorkersExample() {
     console.log(`✅ Specialized team service order created!`);
     console.log(`   Order ID: ${teamServiceOrder.id}`);
     console.log(`   Complex Installation: ${teamServiceOrder.services[0].serviceName}`);
-    console.log(`   Team Size: ${teamServiceOrder.services[0].workersRequired} specialists`);
+    
+    const hvacWorkerReq = teamServiceOrder.services[0].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+    const hvacWorkerCount = hvacWorkerReq?.count || hvacWorkerReq?.workers || hvacWorkerReq?.numberOfWorkers || 1;
+    console.log(`   Team Size: ${hvacWorkerCount} specialists`);
+    
     console.log(`   Duration: ${teamServiceOrder.services[0].estimatedDuration / 60} hours`);
     console.log(`   Follow-up Inspection: ${teamServiceOrder.services[1].serviceName}`);
-    console.log(`   Inspector: ${teamServiceOrder.services[1].workersRequired} certified professional\n`);
+    
+    const inspectorWorkerReq = teamServiceOrder.services[1].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+    const inspectorWorkerCount = inspectorWorkerReq?.count || inspectorWorkerReq?.workers || inspectorWorkerReq?.numberOfWorkers || 1;
+    console.log(`   Inspector: ${inspectorWorkerCount} certified professional\n`);
 
     // ==========================================
     // EXAMPLE 4: UPDATE SERVICE WORKERS
@@ -183,9 +217,14 @@ async function serviceWorkersExample() {
           category: 'maintenance',
           description: 'Move heavy furniture and equipment - additional items discovered',
           estimatedDuration: 240, // Extended time
-          workersRequired: 5, // Increased from 3 to 5 workers
           price: 400.00, // Adjusted price
-          requirements: ['Moving equipment', 'Protective gear', 'Dolly', 'Additional truck'],
+          requirements: [
+            { type: 'workers', count: 5, description: 'Expanded team - increased from 3 to 5 workers' },
+            'Moving equipment',
+            'Protective gear',
+            'Dolly',
+            'Additional truck'
+          ],
           notes: 'Expanded scope - more items than initially assessed'
         },
         {
@@ -194,9 +233,13 @@ async function serviceWorkersExample() {
           category: 'installation',
           description: 'Set up workstations and connect equipment',
           estimatedDuration: 120,
-          workersRequired: 2, // Same team size
           price: 150.00,
-          requirements: ['Tools', 'Cable management', 'Technical knowledge'],
+          requirements: [
+            { type: 'workers', count: 2, description: 'Same team size - 2 technicians' },
+            'Tools',
+            'Cable management',
+            { type: 'qualifications', description: 'Technical knowledge', mandatory: true }
+          ],
           notes: 'Requires coordination with IT department'
         }
       ],
@@ -207,7 +250,14 @@ async function serviceWorkersExample() {
     console.log(`✅ Service workers updated!`);
     console.log(`   Order ID: ${updatedOrder.id}`);
     console.log(`   Updated Service: ${updatedOrder.services[0].serviceName}`);
-    console.log(`   Workers: ${multiWorkerOrder.services[0].workersRequired} → ${updatedOrder.services[0].workersRequired} (increased)`);
+    
+    const originalWorkerReq = multiWorkerOrder.services[0].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+    const originalWorkerCount = originalWorkerReq?.count || originalWorkerReq?.workers || originalWorkerReq?.numberOfWorkers || 1;
+    
+    const updatedWorkerReq = updatedOrder.services[0].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+    const updatedWorkerCount = updatedWorkerReq?.count || updatedWorkerReq?.workers || updatedWorkerReq?.numberOfWorkers || 1;
+    
+    console.log(`   Workers: ${originalWorkerCount} → ${updatedWorkerCount} (increased)`);
     console.log(`   Duration: ${multiWorkerOrder.services[0].estimatedDuration} → ${updatedOrder.services[0].estimatedDuration} minutes (extended)\n`);
 
     // ==========================================
@@ -218,29 +268,32 @@ async function serviceWorkersExample() {
     console.log('═'.repeat(50));
     
     const allOrders = [singleWorkerOrder, multiWorkerOrder, teamServiceOrder, updatedOrder];
-    let totalWorkers = 0;
+    let totalWorkersNeeded = 0;
     let totalDuration = 0;
     let serviceBreakdown = {};
 
     allOrders.forEach(order => {
       order.services.forEach(service => {
-        totalWorkers += service.workersRequired;
+        const workerReq = service.requirements?.find(req => typeof req === 'object' && req.type === 'workers');
+        const workerCount = workerReq?.count || workerReq?.workers || workerReq?.numberOfWorkers || 1;
+        
+        totalWorkersNeeded += workerCount;
         totalDuration += service.estimatedDuration;
         
         if (!serviceBreakdown[service.category]) {
           serviceBreakdown[service.category] = { count: 0, workers: 0 };
         }
         serviceBreakdown[service.category].count++;
-        serviceBreakdown[service.category].workers += service.workersRequired;
+        serviceBreakdown[service.category].workers += workerCount;
       });
     });
 
     console.log(`📈 Resource Requirements:`);
     console.log(`   Total Orders: ${allOrders.length}`);
     console.log(`   Total Services: ${allOrders.reduce((sum, o) => sum + o.services.length, 0)}`);
-    console.log(`   Total Workers Needed: ${totalWorkers}`);
+    console.log(`   Total Workers Needed: ${totalWorkersNeeded}`);
     console.log(`   Total Service Hours: ${Math.round(totalDuration / 60)} hours`);
-    console.log(`   Average Workers per Service: ${Math.round(totalWorkers / allOrders.reduce((sum, o) => sum + o.services.length, 0))}`);
+    console.log(`   Average Workers per Service: ${Math.round(totalWorkersNeeded / allOrders.reduce((sum, o) => sum + o.services.length, 0))}`);
     
     console.log(`\n🔧 Service Category Breakdown:`);
     Object.entries(serviceBreakdown).forEach(([category, data]) => {

@@ -1,6 +1,6 @@
 {
   "name": "@dispatch9/client-sdk",
-  "version": "1.0.2",
+  "version": "1.0.5",
   "description": "Official Node.js SDK for Dispatch9 API - Complete solution with email/phone client creation, order management, client management, and dual-method authentication",
   "main": "src/client.js",
   "types": "src/index.d.ts",
