@@ -116,48 +116,18 @@ async function completeWorkflowExample() {
       orderTotal: 78.95,
       client: newPartner.id,
       orderCurrency: 'USD',
-      hasGoods: true,
+      hasTransportables: true,
       priority: 5,
-      items: [
-        {
-          SKU: 'PASTA001',
-          itemName: 'Spaghetti Carbonara',
-          price: 24.95,
-          quantity: 2,
-          category: 'Main Course',
-          description: 'Classic Roman pasta with eggs, cheese, and pancetta',
-          weight: 0.6,
-          weightUnit: 'kg',
-          notes: 'Extra cheese on the side'
-        },
-        {
-          SKU: 'APP001',
-          itemName: 'Bruschetta al Pomodoro',
-          price: 12.95,
-          quantity: 1,
-          category: 'Appetizer',
-          description: 'Grilled bread with fresh tomatoes and basil',
-          weight: 0.3,
-          weightUnit: 'kg'
-        },
-        {
-          SKU: 'DESS001',
-          itemName: 'Tiramisu',
-          price: 8.95,
-          quantity: 2,
-          category: 'Dessert',
-          description: 'Classic Italian coffee-flavored dessert',
-          weight: 0.4,
-          weightUnit: 'kg',
-          handling: 'Keep refrigerated'
-        }
+      pickupLocation: '507f1f77bcf86cd799439012',
+      deliveryLocation: '507f1f77bcf86cd799439013',
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439031', quantity: 2, customPrice: 24.95 },
+        { inventoryItem: '507f1f77bcf86cd799439032', quantity: 1, customPrice: 12.95 },
+        { inventoryItem: '507f1f77bcf86cd799439033', quantity: 2, customPrice: 8.95 }
       ],
       specialInstructions: 'First order for new partner - handle with extra care',
       customerNotes: 'Customer requested contactless delivery',
-      requiredProof: {
-        signature: false,
-        photo: true
-      },
+      requiredProof: { signature: false, photo: true },
       metadata: {
         isFirstOrder: true,
         partnerOnboardingDate: new Date().toISOString(),
@@ -212,6 +182,11 @@ async function completeWorkflowExample() {
       status: 'in_progress',
       statusNotes: 'Kitchen has started preparing the order',
       specialInstructions: 'First order for new partner - handle with extra care. Customer requested contactless delivery.',
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439031', quantity: 2, customPrice: 24.95 },
+        { inventoryItem: '507f1f77bcf86cd799439032', quantity: 1, customPrice: 12.95 },
+        { inventoryItem: '507f1f77bcf86cd799439033', quantity: 2, customPrice: 8.95 }
+      ],
       metadata: {
         ...confirmedOrder.metadata,
         prepStartedAt: new Date().toISOString(),
@@ -230,12 +205,10 @@ async function completeWorkflowExample() {
     const updatedOrder = await dispatch9.updateOrder(firstOrder.id, {
       customerNotes: 'Customer requested contactless delivery. UPDATED: Please include extra napkins and utensils.',
       statusNotes: 'Customer called with additional request for extra napkins',
-      items: [
-        ...inProgressOrder.items.map(item => 
-          item.SKU === 'PASTA001' 
-            ? { ...item, notes: 'Extra cheese on the side + extra napkins requested' }
-            : item
-        )
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439031', quantity: 2, customPrice: 24.95 },
+        { inventoryItem: '507f1f77bcf86cd799439032', quantity: 1, customPrice: 12.95, notes: 'Extra cheese on the side + extra napkins requested' },
+        { inventoryItem: '507f1f77bcf86cd799439033', quantity: 2, customPrice: 8.95 }
       ],
       metadata: {
         ...inProgressOrder.metadata,

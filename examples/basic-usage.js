@@ -74,44 +74,26 @@ async function basicUsageExample() {
     // ==========================================
     
     console.log('📋 Step 3: Creating a new order...');
-    console.log('   Note: In production, you would first create addresses like this:');
-    console.log('   POST /v1/addresses with {street, city, state, country} → returns {id}');
-    console.log('   Then use the returned address IDs in the order');
-    
+    console.log('   Note: In production, first create addresses via POST /v1/addresses → returns {id}');
+    console.log('   Then use those address IDs as pickup/delivery/service locations');
+
     const newOrder = await dispatch9.createOrder({
       orderTotal: 45.99,
       client: newClient.id,
       orderCurrency: 'USD',
-      hasGoods: true,
+      hasTransportables: true,
       priority: 3,
-      items: [
-        {
-          SKU: 'BURGER001',
-          itemName: 'Classic Burger',
-          price: 15.99,
-          quantity: 2,
-          category: 'Main Course',
-          description: 'Beef patty with lettuce, tomato, and cheese',
-          weight: 0.5,
-          weightUnit: 'kg'
-        },
-        {
-          SKU: 'FRIES001',
-          itemName: 'French Fries',
-          price: 7.99,
-          quantity: 2,
-          category: 'Side',
-          description: 'Crispy golden fries',
-          weight: 0.3,
-          weightUnit: 'kg'
-        }
+      // At least one of pickupLocation or deliveryLocation is required when hasTransportables=true
+      pickupLocation: '507f1f77bcf86cd799439012', // Replace with real address ID
+      deliveryLocation: '507f1f77bcf86cd799439013', // Replace with real address ID
+      // Transportables reference inventory (items/people) by inventoryItem ObjectId
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439020', quantity: 2, customPrice: 15.99 },
+        { inventoryItem: '507f1f77bcf86cd799439021', quantity: 2, customPrice: 7.99 }
       ],
       specialInstructions: 'Please keep food hot during delivery',
       customerNotes: 'Customer prefers contactless delivery',
-      requiredProof: {
-        signature: false,
-        photo: true
-      }
+      requiredProof: { signature: false, photo: true }
     });
 
     console.log(`✅ Order created successfully!`);
@@ -125,44 +107,17 @@ async function basicUsageExample() {
     // ==========================================
     
     console.log('📋 Step 4: Updating the order...');
-    
+
     const updatedOrder = await dispatch9.updateOrder(newOrder.id, {
       status: 'confirmed',
       priority: 7,
       specialInstructions: 'URGENT: Customer called - needs delivery ASAP',
       statusNotes: 'Priority increased due to customer request',
-      items: [
-        {
-          SKU: 'BURGER001',
-          itemName: 'Classic Burger (Extra Sauce)',
-          price: 17.99, // Price updated
-          quantity: 2,
-          category: 'Main Course',
-          description: 'Beef patty with lettuce, tomato, cheese, and extra sauce',
-          weight: 0.5,
-          weightUnit: 'kg',
-          notes: 'Customer requested extra sauce'
-        },
-        {
-          SKU: 'FRIES001',
-          itemName: 'French Fries',
-          price: 7.99,
-          quantity: 2,
-          category: 'Side',
-          description: 'Crispy golden fries',
-          weight: 0.3,
-          weightUnit: 'kg'
-        },
-        {
-          SKU: 'DRINK001',
-          itemName: 'Soft Drink',
-          price: 2.99,
-          quantity: 2,
-          category: 'Beverage',
-          description: 'Cold soft drink',
-          weight: 0.5,
-          weightUnit: 'kg'
-        }
+      // Optionally update transportables or locations as needed
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439020', quantity: 2, customPrice: 17.99 },
+        { inventoryItem: '507f1f77bcf86cd799439021', quantity: 2, customPrice: 7.99 },
+        { inventoryItem: '507f1f77bcf86cd799439022', quantity: 2, customPrice: 2.99 }
       ]
     });
 

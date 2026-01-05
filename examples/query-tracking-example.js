@@ -127,15 +127,7 @@ async function queryTrackingExample() {
       hasServices: true,
       priority: 6,
       services: [
-        {
-          serviceCode: 'TRACK001',
-          serviceName: 'Package Tracking Demo',
-          category: 'other',
-          description: 'Demo service for tracking example',
-          estimatedDuration: 60,
-          workersRequired: 1,
-          price: 89.99
-        }
+        { inventoryItem: '507f1f77bcf86cd799439040', quantity: 1, customPrice: 89.99 }
       ],
       serviceLocation: '507f1f77bcf86cd799439014', // Replace with actual address ID
       specialInstructions: 'Demo order for tracking example',
@@ -157,7 +149,7 @@ async function queryTrackingExample() {
     console.log(`   Created: ${new Date(orderBasic.createdAt).toLocaleString()}`);
     console.log(`   Services: ${orderBasic.services.length}`);
     orderBasic.services.forEach((service, index) => {
-      console.log(`     ${index + 1}. ${service.serviceName} (${service.workersRequired} workers)`);
+      console.log(`     ${index + 1}. ${service.inventoryItem} x${service.quantity || 1}`);
     });
     console.log('');
 

@@ -11,6 +11,12 @@ This SDK focuses on the 4 essential operations:
 - ✅ **Create Clients** - Add new clients to your system
 - ✅ **Update Clients** - Modify existing client information
 
+And includes booking/routing utilities used across Dispatch9 apps:
+
+- ✅ **Business Rules** - Fetch rules and validate assignment/booking windows
+- ✅ **Routing** - Get travel time/distance via OSRM (backend proxied)
+- ✅ **Geocoding** - Forward and reverse geocoding helpers
+
 ## Installation
 
 ```bash
@@ -39,13 +45,12 @@ const client = await dispatch9.createClient({
 const order = await dispatch9.createOrder({
   orderTotal: 49.99,
   client: client.id,
-  hasGoods: true,
-  items: [
+  hasTransportables: true,
+  transportables: [
     {
-      SKU: 'ITEM001',
-      itemName: 'Sample Product',
-      price: 49.99,
-      quantity: 1
+      inventoryItem: 'inventory-item-id-12345', // Reference to inventory item
+      quantity: 1,
+      customPrice: 49.99
     }
   ],
   pickupLocation: 'pickup-address-id', // Use ID from previously created address
@@ -60,6 +65,50 @@ const updatedOrder = await dispatch9.updateOrder(order.id, {
 });
 
 console.log('Order updated:', updatedOrder.status);
+```
+
+### Booking & Routing (Quick Examples)
+
+```javascript
+// Get available business rules
+const rules = await dispatch9.getBusinessRules();
+
+// Validate a worker assignment against rules
+const assignmentValidation = await dispatch9.validateAssignment({
+  workerId: '507f1f77bcf86cd799439011',
+  jobId: '507f1f77bcf86cd799439012',
+  selectedRules: rules.data?.rules?.map(r => r.id) || [],
+  businessRulesEnabled: true
+});
+
+// Validate a booking window (no job) for a worker
+const bookingValidation = await dispatch9.validateAssignment({
+  workerId: '507f1f77bcf86cd799439011',
+  window: {
+    start: new Date().toISOString(),
+    end: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  },
+  selectedRules: [],
+  businessRulesEnabled: true
+});
+
+// OSRM route (lat,lng arrays)
+const route = await dispatch9.getOSRMRoute([37.7749, -122.4194], [37.7849, -122.4094]);
+// route: { success, type: 'osrm', distance (meters), duration (seconds) }
+
+// Geocoding
+const fwd = await dispatch9.geocodeForward({ query: '1600 Amphitheatre Parkway, Mountain View' });
+const rev = await dispatch9.geocodeReverse({ lat: 37.422, lng: -122.084 });
+
+// One-call booking suggestion (location, duration, horizon) → worker slots
+const suggestions = await dispatch9.suggestBookingSlots({
+  location: { query: 'Union Square, San Francisco' },
+  durationMinutes: 60,
+  horizonDays: 2,     // today + tomorrow
+  stepMinutes: 15,    // stepping granularity
+  maxSlotsPerWorker: 9
+});
+// suggestions: [ { workerId, workerName, slots: [{ start, end, travelMinutes, travelKm }] } ]
 ```
 
 ## Configuration
@@ -79,8 +128,97 @@ const dispatch9 = new Dispatch9Client({
 ## API Reference
 
 ### Important: Address Management
+### Booking / Scheduling / Routing Utilities
+
+These helper methods mirror the endpoints used by Dispatch9 web and mobile apps for booking checks and routing.
+
+#### `getBusinessRules()`
+- Fetches business rule definitions.
+- Returns: backend response with `rules` and metadata.
+
+```javascript
+const rules = await dispatch9.getBusinessRules();
+```
+
+#### `validateAssignment(data)`
+- Validates either a job assignment or an ad‑hoc booking window for a worker against selected rules.
+- Endpoint: `POST /v1/business-rules/validate-assignment`
+- Payload examples:
+
+```javascript
+// A) Validate job assignment
+await dispatch9.validateAssignment({
+  workerId: '507f1f77bcf86cd799439011',
+  jobId: '507f1f77bcf86cd799439012',
+  selectedRules: ['rule-id-1','rule-id-2'],
+  businessRulesEnabled: true
+});
+
+// B) Validate booking window (no job)
+await dispatch9.validateAssignment({
+  workerId: '507f1f77bcf86cd799439011',
+  window: {
+    start: new Date('2025-01-01T09:00:00Z').toISOString(),
+    end: new Date('2025-01-01T10:00:00Z').toISOString()
+  },
+  // Optional: you may also include contextual fields if your backend supports them,
+  // like proposed location/coords, service type, etc.
+  selectedRules: ['rule-id-1','rule-id-3'],
+  businessRulesEnabled: true
+});
+```
+
+Returns a validation result object (typically includes `violations` with `rule`, `severity`, `message`).
+
+#### `getOSRMRoute(fromCoords, toCoords)`
+- Computes route duration and distance via backend‑proxied OSRM.
+- Coordinates must be `[lat, lng]` arrays. The backend handles converting to the OSRM format.
+
+```javascript
+const route = await dispatch9.getOSRMRoute([37.7749, -122.4194], [37.7849, -122.4094]);
+// Example shape: { success: true, type: 'osrm', distance: 11477.7, duration: 753.7 }
+const minutes = Math.ceil((route.duration || 0) / 60);
+const km = Math.round(((route.distance || 0) / 1000) * 10) / 10;
+```
+
+#### `geocodeForward({ query })`
+- Forward geocode a free‑text address string.
+
+```javascript
+const results = await dispatch9.geocodeForward({ query: '221B Baker Street, London' });
+```
+
+#### `geocodeReverse({ lat, lng })`
+- Reverse geocode latitude/longitude to an address.
+
+```javascript
+const address = await dispatch9.geocodeReverse({ lat: 51.5237, lng: -0.1585 });
+```
+
+#### `suggestBookingSlots({ location, durationMinutes, horizonDays?, stepMinutes?, startDay?, maxSlotsPerWorker? })`
+- High-level helper that returns suggested booking slots for all available workers.
+- You provide only location, duration, and horizon. The SDK fetches workers, computes route time to the location, and proposes stepped windows within shifts excluding jobs/breaks.
+
+```javascript
+const results = await dispatch9.suggestBookingSlots({
+  location: { lat: 37.7749, lng: -122.4194 },
+  durationMinutes: 45,
+  horizonDays: 7
+});
+
+results.forEach(w => {
+  console.log(w.workerName);
+  w.slots.slice(0, 3).forEach(s => console.log(s.start, s.end, s.travelMinutes, s.travelKm));
+});
+```
+
 
 **⚠️ Note**: This SDK focuses on the 4 core operations listed above. Address management is handled separately through the Dispatch9 API.
+
+**Order Content & Locations Alignment**
+- Orders must include content: set either `hasTransportables` or `hasServices` to true.
+- If `hasTransportables=true` and `hasServices=false`, you must provide at least one of `pickupLocation` or `deliveryLocation`.
+- If `hasServices=true`, you must provide `serviceLocation` and a non‑empty `services` array.
 
 **Address Workflow:**
 1. **Create addresses first** using the address API endpoints (not included in this SDK)
@@ -167,8 +305,14 @@ const order = await dispatch9.createOrder({
   client: 'client-id',
   pickupLocation: pickupAddress.id, // '507f1f77bcf86cd799439012'
   deliveryLocation: deliveryAddress.id, // '507f1f77bcf86cd799439013'
-  hasGoods: true,
-  items: [/* ... */]
+  hasTransportables: true,
+  transportables: [
+    {
+      inventoryItem: 'inventory-item-id',
+      quantity: 1,
+      customPrice: 49.99
+    }
+  ]
 });
 ```
 
@@ -186,9 +330,8 @@ Create a new order.
 - `orderNumber` (string) - Custom order number
 - `orderCurrency` (string) - Order currency (default: 'USD')
 - `isPaid` (boolean) - Payment status (default: false)
-- `hasGoods` (boolean) - Contains goods/items (default: false)
+- `hasTransportables` (boolean) - Contains transportables (items/people) (default: false)
 - `hasServices` (boolean) - Contains services (default: false)
-- `hasWorkers` (boolean) - Requires worker transport (default: false)
 - `priority` (number) - Priority 0-10 (default: 0)
 - `autoAssign` (boolean) - Auto-assign workers (default: false)
 - `manualAssignWorker` (string) - Worker ID for manual assignment
@@ -208,41 +351,22 @@ Create a new order.
   - `photo` (boolean) - Require photo (default: false)
 
 **Conditional Required Fields:**
-- `items` (Array) - Items array (required if `hasGoods=true`)
+- `transportables` (Array) - Transportables array (required if `hasTransportables=true`)
 - `services` (Array) - Services array (required if `hasServices=true`)
-- `workers` (Array) - Workers array (required if `hasWorkers=true`)
 
-**Item Schema** (when `hasGoods=true`):
-- `SKU` (string, required) - Item SKU
-- `itemName` (string, required) - Item name
-- `price` (number, required) - Item price (min: 0)
-- `quantity` (number, required) - Quantity (min: 1)
-- `category` (string) - Item category
-- `description` (string) - Item description
-- `currency` (string) - Item currency (default: 'USD')
-- `weight` (number) - Item weight
-- `weightUnit` (string) - Weight unit: `kg`, `lb`, `g`, `oz` (default: 'kg')
-- `dimensionH` (number) - Height
-- `dimensionW` (number) - Width
-- `dimensionL` (number) - Length
-- `dimensionUnit` (string) - Dimension unit: `cm`, `in` (default: 'cm')
-- `packaging` (string) - Packaging requirements
-- `handling` (string) - Handling instructions
-- `notes` (string) - Item notes
+**Transportable Schema** (when `hasTransportables=true`):
+- `inventoryItem` (string, required) - Inventory item ID (ObjectId reference)
+- `quantity` (number) - Quantity (min: 1, default: 1)
+- `customPrice` (number) - Override price for this order (optional)
+- `specialInstructions` (string) - Special instructions for this transportable
+- `notes` (string) - Additional notes for this transportable
 
 **Service Schema** (when `hasServices=true`):
-- `serviceCode` (string, required) - Service code/identifier
-- `serviceName` (string, required) - Service name
-- `category` (string, required) - Service category (any string value for flexible categorization)
-- `description` (string) - Service description
-- `estimatedDuration` (number) - Estimated duration in minutes (default: 60)
-- `price` (number, required) - Service price (min: 0)
-- `currency` (string) - Service currency (default: 'USD')
-- `requirements` (Array) - Service requirements - can be strings or structured objects:
-  - String requirements: `'Tools'`, `'Safety equipment'`, etc.
-  - Object requirements for workers: `{ type: 'workers', count: 2, description: 'Technicians required' }`
-  - Object requirements for other resources: `{ type: 'tools'|'qualifications'|'equipment', description: 'Details', mandatory: true }`
-- `notes` (string) - Service notes or special instructions
+- `inventoryItem` (string, required) - Inventory service ID (ObjectId reference)
+- `quantity` (number) - Quantity of the service (min: 1, default: 1)
+- `customPrice` (number) - Override default price for this service (optional)
+- `specialInstructions` (string) - Special instructions for this service
+- `notes` (string) - Additional notes about the service
 
 **Example:**
 ```javascript
@@ -251,16 +375,14 @@ Create a new order.
 const order = await dispatch9.createOrder({
   orderTotal: 99.99,
   client: '507f1f77bcf86cd799439011',
-  hasGoods: true,
-  items: [
+  hasTransportables: true,
+  transportables: [
     {
-      SKU: 'PROD001',
-      itemName: 'Premium Widget',
-      price: 99.99,
+      inventoryItem: '507f1f77bcf86cd799439020', // Reference to inventory item
       quantity: 1,
-      category: 'Electronics',
-      weight: 2.5,
-      weightUnit: 'kg'
+      customPrice: 99.99,
+      specialInstructions: 'Handle with care',
+      notes: 'Premium widget - fragile'
     }
   ],
   pickupLocation: '507f1f77bcf86cd799439012', // ID from created address
@@ -272,37 +394,25 @@ const order = await dispatch9.createOrder({
 
 **Service Order Example:**
 ```javascript
-// Service order example with multiple workers required
+// Service order example with inventory-based services
 const serviceOrder = await dispatch9.createOrder({
   orderTotal: 299.99,
   client: '507f1f77bcf86cd799439011',
   hasServices: true,
   services: [
     {
-      serviceCode: 'INSTALL001',
-      serviceName: 'Appliance Installation',
-      category: 'installation',
-      description: 'Install washing machine and dryer',
-      estimatedDuration: 120,
-      price: 199.99,
-      requirements: [
-        { type: 'workers', count: 2, description: '2 installers required' },
-        'Tools',
-        { type: 'qualifications', description: 'Electrical knowledge', mandatory: true }
-      ],
+      inventoryItem: '507f1f77bcf86cd799439025', // Reference to appliance installation service
+      quantity: 1,
+      customPrice: 199.99,
+      specialInstructions: 'Install washing machine and dryer',
       notes: 'Customer will be home between 2-4 PM'
     },
     {
-      serviceCode: 'CLEAN001',
-      serviceName: 'Post-Installation Cleanup',
-      category: 'housekeeping', // Custom category example
-      description: 'Clean up installation area',
-      estimatedDuration: 30,
-      price: 100.00,
-      requirements: [
-        { type: 'workers', count: 1, description: 'Single cleaner' },
-        'Cleaning supplies'
-      ]
+      inventoryItem: '507f1f77bcf86cd799439026', // Reference to cleanup service
+      quantity: 1,
+      customPrice: 100.00,
+      specialInstructions: 'Clean up installation area',
+      notes: 'Use eco-friendly cleaning supplies'
     }
   ],
   serviceLocation: '507f1f77bcf86cd799439014', // ID from created address
@@ -311,52 +421,46 @@ const serviceOrder = await dispatch9.createOrder({
 });
 ```
 
-### 🔧 **Service Requirements & Multiple Jobs**
+### 🔧 **Inventory-Based Services & Multiple Jobs**
 
-The new `requirements` array supports both simple string requirements and structured object requirements. When a service specifies multiple workers, the system automatically creates separate jobs for each worker, enabling individual assignment and tracking.
+The unified inventory system manages all service definitions, requirements, and worker assignments. When creating orders, you simply reference inventory service items by their ID.
 
-**Requirements Format:**
-```javascript
-requirements: [
-  // String requirements (tools, materials, etc.)
-  'Cleaning supplies',
-  'Safety equipment',
-  
-  // Structured worker requirements
-  { 
-    type: 'workers', 
-    count: 3,                    // Creates 3 separate jobs
-    description: 'Experienced cleaners',
-    mandatory: true 
-  },
-  
-  // Other structured requirements
-  { 
-    type: 'qualifications', 
-    description: 'OSHA certification',
-    mandatory: true 
-  },
-  { 
-    type: 'tools', 
-    description: 'Industrial vacuum cleaners' 
-  },
-  { 
-    type: 'equipment', 
-    description: 'Scaffolding for high areas' 
-  }
-]
-```
-
-**Multiple Job Creation:**
-- Service with `{ type: 'workers', count: 3 }` → Creates 3 separate jobs
-- Service with `{ type: 'workers', count: 1 }` → Creates 1 job  
-- Service with no worker requirement → Creates 1 job (default)
-
-**Benefits:**
+**Inventory Service Benefits:**
+- ✅ Centralized service definitions with requirements
+- ✅ Automatic job creation based on service `workersRequired` field
 - ✅ Individual job assignment to different workers
 - ✅ Independent tracking and status updates
 - ✅ Flexible resource management
 - ✅ Better scheduling and coordination
+
+**Multiple Job Creation:**
+- Service with `workersRequired: 3` → Creates 3 separate jobs
+- Service with `workersRequired: 1` → Creates 1 job  
+- Service with no `workersRequired` → Creates 1 job (default)
+
+**Example Inventory Service Setup:**
+```javascript
+// Create inventory services first (via inventory API)
+// Service with multiple workers required
+{
+  inventoryType: 'service',
+  name: 'Deep Cleaning Service',
+  serviceDetails: {
+    serviceCode: 'CLEAN001',
+    category: 'cleaning',
+    estimatedDuration: 180,
+    workersRequired: 3, // This will create 3 separate jobs
+    requirements: ['Cleaning supplies', 'Safety equipment']
+  }
+}
+
+// Then reference in orders
+{
+  inventoryItem: 'service-inventory-id',
+  quantity: 1,
+  specialInstructions: 'Focus on high-traffic areas'
+}
+```
 
 #### `updateOrder(orderId, updateData)`
 
@@ -368,15 +472,13 @@ Update an existing order.
 
 **All fields are optional** (but at least one must be provided):
 - `orderNumber` (string) - Custom order number
-- `hasGoods` (boolean) - Order contains goods/items
+- `hasTransportables` (boolean) - Order contains transportables (items/people)
 - `hasServices` (boolean) - Order contains services
-- `hasWorkers` (boolean) - Order requires worker transport
 - `priority` (number) - Order priority (0-10)
 - `autoAssign` (boolean) - Auto-assign to workers
 - `status` (string) - Order status: `created`, `confirmed`, `in_progress`, `completed`, `cancelled`, `partially_completed`
-- `items` (Array) - Items array (follows same schema as createOrder)
+- `transportables` (Array) - Transportables array (follows same schema as createOrder)
 - `services` (Array) - Services array (follows same schema as createOrder)
-- `workers` (Array) - Workers array
 - `pickupLocation` (string) - Pickup address ID (ObjectId - must be created first)
 - `deliveryLocation` (string) - Delivery address ID (ObjectId - must be created first)
 - `serviceLocation` (string) - Service address ID (ObjectId - must be created first)
@@ -387,8 +489,8 @@ Update an existing order.
 - `isRecurring` (boolean) - Is this a recurring order
 - `recurringSettings` (Object) - Recurring settings
 
-**Item Schema** (when updating items):
-Same as `createOrder` - all item fields follow the same validation rules.
+**Transportable Schema** (when updating transportables):
+Same as `createOrder` - all transportable fields follow the same validation rules.
 
 **Service Schema** (when updating services):
 Same as `createOrder` - all service fields follow the same validation rules.
@@ -399,13 +501,13 @@ const updatedOrder = await dispatch9.updateOrder('507f1f77bcf86cd799439014', {
   status: 'confirmed',
   priority: 8,
   specialInstructions: 'Urgent delivery - customer called',
-  items: [
+  transportables: [
     {
-      SKU: 'PROD001',
-      itemName: 'Premium Widget (Updated)',
-      price: 109.99,
+      inventoryItem: '507f1f77bcf86cd799439020',
       quantity: 2,
-      category: 'Electronics'
+      customPrice: 109.99,
+      specialInstructions: 'Handle with extra care - urgent',
+      notes: 'Customer requested priority handling'
     }
   ]
 });
@@ -419,7 +521,7 @@ Get a specific order by its ID with optional population of related fields.
 - `orderId` (string, required) - Order ID (must be valid ObjectId)
 - `options` (Object, optional) - Query options
   - `populate` (string) - Comma-separated list of fields to populate
-    - Available fields: `client`, `pickupLocation`, `deliveryLocation`, `serviceLocation`, `workers.worker`
+    - Available fields: `client`, `pickupLocation`, `deliveryLocation`, `serviceLocation`, `jobs`
   - `includeJobs` (boolean) - Include associated jobs in response
 
 **Returns:** Promise<Order> - Complete order details
@@ -1019,6 +1121,7 @@ See the `examples/` directory for complete working examples:
 - `client-management.js` - Client operations and settings
 - `complete-workflow.js` - End-to-end business workflow
 - `address-creation-example.js` - Complete address creation workflow (shows how to create addresses before orders)
+- `booking-suggestions.js` - One-call booking suggestions by location, duration and horizon
 
 ## Testing
 
@@ -1026,6 +1129,17 @@ Run the test suite:
 
 ```bash
 npm test
+```
+
+### Run booking suggestions example
+
+```bash
+# .env should include DISPATCH9_API_KEY and DISPATCH9_BASE_URL
+export D9_BOOKING_QUERY="Union Square, San Francisco"
+export D9_BOOKING_DURATION=60
+export D9_BOOKING_HORIZON=2
+
+npm run example:booking
 ```
 
 ## API Key Requirements

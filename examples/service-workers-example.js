@@ -47,20 +47,7 @@ async function serviceWorkersExample() {
       hasServices: true,
       priority: 5,
       services: [
-        {
-          serviceCode: 'CLEAN001',
-          serviceName: 'Office Cleaning',
-          category: 'cleaning',
-          description: 'Standard office cleaning service',
-          estimatedDuration: 90,
-          price: 75.00,
-          requirements: [
-            { type: 'workers', count: 1, description: 'Single cleaner required' },
-            'Cleaning supplies',
-            'Vacuum cleaner'
-          ],
-          notes: 'Focus on high-traffic areas'
-        }
+        { inventoryItem: '507f1f77bcf86cd799439060', quantity: 1, customPrice: 75.00 }
       ],
       serviceLocation: '507f1f77bcf86cd799439014', // Replace with actual address ID
       specialInstructions: 'Service can be performed during business hours',
@@ -86,36 +73,8 @@ async function serviceWorkersExample() {
       hasServices: true,
       priority: 7,
       services: [
-        {
-          serviceCode: 'MOVE001',
-          serviceName: 'Furniture Moving',
-          category: 'maintenance',
-          description: 'Move heavy furniture and equipment',
-          estimatedDuration: 180,
-          price: 300.00,
-          requirements: [
-            { type: 'workers', count: 3, description: 'Team of 3 movers required' },
-            'Moving equipment',
-            'Protective gear',
-            'Dolly'
-          ],
-          notes: 'Heavy lifting required - experienced team needed'
-        },
-        {
-          serviceCode: 'SETUP001',
-          serviceName: 'Office Setup',
-          category: 'installation',
-          description: 'Set up workstations and connect equipment',
-          estimatedDuration: 120,
-          price: 150.00,
-          requirements: [
-            { type: 'workers', count: 2, description: '2 technicians required' },
-            'Tools',
-            'Cable management',
-            { type: 'qualifications', description: 'Technical knowledge', mandatory: true }
-          ],
-          notes: 'Requires coordination with IT department'
-        }
+        { inventoryItem: '507f1f77bcf86cd799439061', quantity: 1, customPrice: 300.00 },
+        { inventoryItem: '507f1f77bcf86cd799439062', quantity: 1, customPrice: 150.00 }
       ],
       serviceLocation: '507f1f77bcf86cd799439015', // Replace with actual address ID
       specialInstructions: 'Coordinate with building management for elevator access',
@@ -151,36 +110,8 @@ async function serviceWorkersExample() {
       hasServices: true,
       priority: 9,
       services: [
-        {
-          serviceCode: 'HVAC001',
-          serviceName: 'HVAC System Installation',
-          category: 'installation',
-          description: 'Install new HVAC system with ductwork',
-          estimatedDuration: 480, // 8 hours
-          price: 600.00,
-          requirements: [
-            { type: 'workers', count: 4, description: 'Specialized HVAC team required' },
-            { type: 'tools', description: 'HVAC tools', mandatory: true },
-            { type: 'equipment', description: 'Electrical equipment', mandatory: true },
-            'Safety gear',
-            { type: 'qualifications', description: 'Certified technicians', mandatory: true }
-          ],
-          notes: 'Requires licensed HVAC technicians and electrical work'
-        },
-        {
-          serviceCode: 'INSPECT001',
-          serviceName: 'System Inspection & Testing',
-          category: 'inspection',
-          description: 'Test and certify new HVAC installation',
-          estimatedDuration: 60,
-          price: 200.00,
-          requirements: [
-            { type: 'workers', count: 1, description: 'Certified inspector required' },
-            { type: 'equipment', description: 'Testing equipment', mandatory: true },
-            { type: 'qualifications', description: 'Certification authority', mandatory: true }
-          ],
-          notes: 'Must be performed by certified inspector'
-        }
+        { inventoryItem: '507f1f77bcf86cd799439063', quantity: 1, customPrice: 600.00 },
+        { inventoryItem: '507f1f77bcf86cd799439064', quantity: 1, customPrice: 200.00 }
       ],
       serviceLocation: '507f1f77bcf86cd799439016', // Replace with actual address ID
       specialInstructions: 'Power must be shut off during installation - coordinate with facilities',
@@ -211,37 +142,8 @@ async function serviceWorkersExample() {
     
     const updatedOrder = await dispatch9.updateOrder(multiWorkerOrder.id, {
       services: [
-        {
-          serviceCode: 'MOVE001',
-          serviceName: 'Furniture Moving (Expanded Team)',
-          category: 'maintenance',
-          description: 'Move heavy furniture and equipment - additional items discovered',
-          estimatedDuration: 240, // Extended time
-          price: 400.00, // Adjusted price
-          requirements: [
-            { type: 'workers', count: 5, description: 'Expanded team - increased from 3 to 5 workers' },
-            'Moving equipment',
-            'Protective gear',
-            'Dolly',
-            'Additional truck'
-          ],
-          notes: 'Expanded scope - more items than initially assessed'
-        },
-        {
-          serviceCode: 'SETUP001',
-          serviceName: 'Office Setup',
-          category: 'installation',
-          description: 'Set up workstations and connect equipment',
-          estimatedDuration: 120,
-          price: 150.00,
-          requirements: [
-            { type: 'workers', count: 2, description: 'Same team size - 2 technicians' },
-            'Tools',
-            'Cable management',
-            { type: 'qualifications', description: 'Technical knowledge', mandatory: true }
-          ],
-          notes: 'Requires coordination with IT department'
-        }
+        { inventoryItem: '507f1f77bcf86cd799439061', quantity: 1, customPrice: 400.00 },
+        { inventoryItem: '507f1f77bcf86cd799439062', quantity: 1, customPrice: 150.00 }
       ],
       statusNotes: 'Service scope expanded - additional workers assigned',
       priority: 8 // Increased priority
@@ -249,16 +151,8 @@ async function serviceWorkersExample() {
 
     console.log(`✅ Service workers updated!`);
     console.log(`   Order ID: ${updatedOrder.id}`);
-    console.log(`   Updated Service: ${updatedOrder.services[0].serviceName}`);
-    
-    const originalWorkerReq = multiWorkerOrder.services[0].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
-    const originalWorkerCount = originalWorkerReq?.count || originalWorkerReq?.workers || originalWorkerReq?.numberOfWorkers || 1;
-    
-    const updatedWorkerReq = updatedOrder.services[0].requirements?.find(req => typeof req === 'object' && req.type === 'workers');
-    const updatedWorkerCount = updatedWorkerReq?.count || updatedWorkerReq?.workers || updatedWorkerReq?.numberOfWorkers || 1;
-    
-    console.log(`   Workers: ${originalWorkerCount} → ${updatedWorkerCount} (increased)`);
-    console.log(`   Duration: ${multiWorkerOrder.services[0].estimatedDuration} → ${updatedOrder.services[0].estimatedDuration} minutes (extended)\n`);
+    console.log(`   Updated Service: ${updatedOrder.services[0].inventoryItem}`);
+    console.log('   Workers: example counts depend on service definitions in inventory');
 
     // ==========================================
     // RESOURCE PLANNING SUMMARY

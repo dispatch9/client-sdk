@@ -38,53 +38,25 @@ async function orderManagementExample() {
     // 1. CREATE DELIVERY ORDER WITH GOODS
     // ==========================================
     
-    console.log('📦 Step 1: Creating delivery order with goods...');
+    console.log('📦 Step 1: Creating delivery order with transportables...');
     console.log('   Note: Addresses must be created first via POST /v1/addresses');
-    console.log('   Required: {street, city, state, country}');
-    console.log('   Optional: {building, apartment, postalCode, contactName, contactPhone, instructions}');
-    
+    console.log('   Use the returned IDs for pickup/delivery');
+
     const deliveryOrder = await dispatch9.createOrder({
-      orderTotal: 89.97,
+      orderTotal: 859.97,
       client: clientId,
       orderCurrency: 'USD',
-      hasGoods: true,
+      hasTransportables: true,
       priority: 5,
-      items: [
-        {
-          SKU: 'LAPTOP001',
-          itemName: 'Business Laptop',
-          price: 799.99,
-          quantity: 1,
-          category: 'Electronics',
-          description: '15-inch business laptop with warranty',
-          weight: 2.5,
-          weightUnit: 'kg',
-          dimensionH: 25,
-          dimensionW: 35,
-          dimensionL: 2,
-          dimensionUnit: 'cm',
-          packaging: 'Original box with foam padding',
-          handling: 'Fragile - handle with care'
-        },
-        {
-          SKU: 'MOUSE001',
-          itemName: 'Wireless Mouse',
-          price: 29.99,
-          quantity: 2,
-          category: 'Electronics',
-          description: 'Ergonomic wireless mouse',
-          weight: 0.15,
-          weightUnit: 'kg'
-        }
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439020', quantity: 1, customPrice: 799.99 },
+        { inventoryItem: '507f1f77bcf86cd799439021', quantity: 2, customPrice: 29.99 }
       ],
       pickupLocation: '507f1f77bcf86cd799439012', // ID from created pickup address
       deliveryLocation: '507f1f77bcf86cd799439013', // ID from created delivery address
       specialInstructions: 'Deliver to reception desk during business hours',
       customerNotes: 'Important business equipment - handle carefully',
-      requiredProof: {
-        signature: true,
-        photo: true
-      }
+      requiredProof: { signature: true, photo: true }
     });
 
     console.log(`✅ Delivery order created!`);
@@ -97,26 +69,15 @@ async function orderManagementExample() {
     // 2. CREATE SERVICE ORDER
     // ==========================================
     
-    console.log('🔧 Step 2: Creating service order...');
-    
+    console.log('🔧 Step 2: Creating service order (inventory-based services)...');
+
     const serviceOrder = await dispatch9.createOrder({
       orderTotal: 150.00,
       client: clientId,
       hasServices: true,
       priority: 3,
       services: [
-        {
-          serviceCode: 'INSTALL001',
-          serviceName: 'Laptop Setup and Installation',
-          category: 'installation',
-          description: 'Complete laptop setup with software installation',
-          estimatedDuration: 120, // 2 hours
-          workersRequired: 1, // Single technician required
-          price: 150.00,
-          currency: 'USD',
-          requirements: ['Power outlet access', 'Internet connection'],
-          notes: 'Includes data transfer from old device'
-        }
+        { inventoryItem: '507f1f77bcf86cd799439025', quantity: 1, customPrice: 150.00 }
       ],
       serviceLocation: '507f1f77bcf86cd799439013', // ID from created service address
       specialInstructions: 'Call customer 30 minutes before arrival',
@@ -154,44 +115,10 @@ async function orderManagementExample() {
     
     const itemsUpdate = await dispatch9.updateOrder(deliveryOrder.id, {
       specialInstructions: 'URGENT: Customer needs delivery by 5 PM today',
-      items: [
-        {
-          SKU: 'LAPTOP001',
-          itemName: 'Business Laptop (Premium Model)',
-          price: 899.99, // Price updated
-          quantity: 1,
-          category: 'Electronics',
-          description: '15-inch premium business laptop with extended warranty',
-          weight: 2.5,
-          weightUnit: 'kg',
-          dimensionH: 25,
-          dimensionW: 35,
-          dimensionL: 2,
-          dimensionUnit: 'cm',
-          packaging: 'Original box with foam padding',
-          handling: 'Fragile - handle with care',
-          notes: 'Upgraded to premium model per customer request'
-        },
-        {
-          SKU: 'MOUSE001',
-          itemName: 'Wireless Mouse',
-          price: 29.99,
-          quantity: 2,
-          category: 'Electronics',
-          description: 'Ergonomic wireless mouse',
-          weight: 0.15,
-          weightUnit: 'kg'
-        },
-        {
-          SKU: 'PAD001',
-          itemName: 'Mouse Pad',
-          price: 15.99,
-          quantity: 2,
-          category: 'Electronics',
-          description: 'Premium mouse pad with wrist support',
-          weight: 0.2,
-          weightUnit: 'kg'
-        }
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439020', quantity: 1, customPrice: 899.99 }, // upgraded item
+        { inventoryItem: '507f1f77bcf86cd799439021', quantity: 2, customPrice: 29.99 },
+        { inventoryItem: '507f1f77bcf86cd799439023', quantity: 2, customPrice: 15.99 }
       ]
     });
 
@@ -210,6 +137,9 @@ async function orderManagementExample() {
       status: 'in_progress',
       statusNotes: 'Technician assigned and en route',
       customerNotes: 'Customer confirmed availability at 2:30 PM',
+      services: [
+        { inventoryItem: '507f1f77bcf86cd799439025', quantity: 1, customPrice: 150.00 }
+      ],
       metadata: {
         assignedTechnician: 'John Smith',
         estimatedArrival: '2024-01-15T14:30:00Z',

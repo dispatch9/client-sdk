@@ -200,36 +200,24 @@ async function addressCreationExample() {
       orderTotal: 299.99,
       client: client.id,
       orderCurrency: 'USD',
-      hasGoods: true,
+      hasTransportables: true,
       priority: 7,
-      
+
       // USE THE ADDRESS IDs FROM STEPS 1-3
       pickupLocation: pickupAddress.id,
       deliveryLocation: deliveryAddress.id,
       serviceLocation: serviceAddress.id, // Optional
-      
-      items: [
-        {
-          SKU: 'LAPTOP001',
-          itemName: 'Business Laptop',
-          price: 299.99,
-          quantity: 1,
-          category: 'Electronics',
-          description: 'High-performance business laptop',
-          weight: 2.5,
-          weightUnit: 'kg',
-          handling: 'Fragile - handle with care'
-        }
+
+      // Inventory-referenced transportables
+      transportables: [
+        { inventoryItem: '507f1f77bcf86cd799439020', quantity: 1, customPrice: 299.99 }
       ],
-      
+
       specialInstructions: 'High-value electronics - require signature and photo proof',
       customerNotes: 'Customer prefers afternoon delivery between 2-4 PM',
-      
-      requiredProof: {
-        signature: true,
-        photo: true
-      },
-      
+
+      requiredProof: { signature: true, photo: true },
+
       metadata: {
         addressCreationExample: true,
         pickupAddressId: pickupAddress.id,

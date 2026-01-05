@@ -15,10 +15,11 @@
     "example:services": "node examples/service-workers-example.js",
     "example:tracking": "node examples/query-tracking-example.js",
     "example:auth": "node examples/client-authentication-example.js",
+    "example:booking": "node examples/booking-suggestions.js",
     "prepublishOnly": "npm test"
   },
   "keywords": [
-    "dispatch9",
+    "logistr",
     "logistics",
     "delivery",
     "api",
@@ -29,7 +30,7 @@
     "delivery-management",
     "logistics-api"
   ],
-  "author": "Dispatch9 Team <support@dispatch9.com>",
+  "author": "logistr Team <support@logistr.com>",
   "license": "MIT",
   "repository": {
     "type": "git",

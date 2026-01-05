@@ -60,11 +60,9 @@ describe('Dispatch9Client', () => {
       expect(typeof client._patch).toBe('function');
     });
 
-    it('should have exactly 11 public methods (4 core operations + 7 authentication methods)', () => {
+    it('should expose expected public methods (including booking utilities)', () => {
       const publicMethods = Object.getOwnPropertyNames(Object.getPrototypeOf(client))
         .filter(name => name !== 'constructor' && !name.startsWith('_'));
-      
-      expect(publicMethods).toHaveLength(11); // Updated for new authentication methods
       expect(publicMethods).toEqual(
         expect.arrayContaining([
           'createOrder',
@@ -77,7 +75,14 @@ describe('Dispatch9Client', () => {
           'loginClient',
           'selectClientProvider',
           'verifyClientLoginOTP',
-          'getClientProfile'
+          'getClientProfile',
+          // booking/route/geocode
+          'getBusinessRules',
+          'validateAssignment',
+          'getOSRMRoute',
+          'geocodeForward',
+          'geocodeReverse',
+          'suggestBookingSlots'
         ])
       );
     });

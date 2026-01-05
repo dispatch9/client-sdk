@@ -130,9 +130,8 @@ class Dispatch9Client {
    * @param {string} [orderData.orderNumber] - Custom order number
    * @param {string} [orderData.orderCurrency='USD'] - Order currency
    * @param {boolean} [orderData.isPaid=false] - Payment status
-   * @param {boolean} [orderData.hasGoods=false] - Order contains goods/items
+   * @param {boolean} [orderData.hasTransportables=false] - Order contains transportables (items/people)
    * @param {boolean} [orderData.hasServices=false] - Order contains services
-   * @param {boolean} [orderData.hasWorkers=false] - Order requires worker transport
    * @param {number} [orderData.priority=0] - Order priority (0-10)
    * @param {boolean} [orderData.autoAssign=false] - Auto-assign to workers
    * @param {string} [orderData.manualAssignWorker] - Worker ID for manual assignment (ObjectId)
@@ -152,39 +151,22 @@ class Dispatch9Client {
    * @param {boolean} [orderData.requiredProof.photo=false] - Require photo
    * 
    * CONDITIONAL REQUIRED FIELDS:
-   * @param {Array} [orderData.items] - Items array (required if hasGoods=true)
+   * @param {Array} [orderData.transportables] - Transportables array (required if hasTransportables=true)
    * @param {Array} [orderData.services] - Services array (required if hasServices=true)  
-   * @param {Array} [orderData.workers] - Workers array (required if hasWorkers=true)
    * 
-   * ITEM SCHEMA (when hasGoods=true):
-   * @param {string} orderData.items[].SKU - Item SKU (required)
-   * @param {string} orderData.items[].itemName - Item name (required)
-   * @param {number} orderData.items[].price - Item price (required, min: 0)
-   * @param {number} orderData.items[].quantity - Quantity (required, min: 1)
-   * @param {string} [orderData.items[].category] - Item category
-   * @param {string} [orderData.items[].description] - Item description
-   * @param {string} [orderData.items[].currency='USD'] - Item currency
-   * @param {number} [orderData.items[].weight] - Item weight
-   * @param {string} [orderData.items[].weightUnit='kg'] - Weight unit (kg, lb, g, oz)
-   * @param {number} [orderData.items[].dimensionH] - Height
-   * @param {number} [orderData.items[].dimensionW] - Width  
-   * @param {number} [orderData.items[].dimensionL] - Length
-   * @param {string} [orderData.items[].dimensionUnit='cm'] - Dimension unit (cm, in)
-   * @param {string} [orderData.items[].packaging] - Packaging requirements
-   * @param {string} [orderData.items[].handling] - Handling instructions
-   * @param {string} [orderData.items[].notes] - Item notes
+   * TRANSPORTABLE SCHEMA (when hasTransportables=true):
+   * @param {string} orderData.transportables[].inventoryItem - Inventory item ID (required, must be valid ObjectId)
+   * @param {number} [orderData.transportables[].quantity=1] - Quantity (min: 1)
+   * @param {number} [orderData.transportables[].customPrice] - Override price for this specific order (optional)
+   * @param {string} [orderData.transportables[].specialInstructions] - Special instructions for this transportable
+   * @param {string} [orderData.transportables[].notes] - Additional notes for this transportable
    * 
    * SERVICE SCHEMA (when hasServices=true):
-   * @param {string} orderData.services[].serviceCode - Service code (required)
-   * @param {string} orderData.services[].serviceName - Service name (required)
-   * @param {string} orderData.services[].category - Service category (required): cleaning, maintenance, repair, installation, inspection, other
-   * @param {string} [orderData.services[].description] - Service description
-   * @param {number} [orderData.services[].estimatedDuration=60] - Estimated duration in minutes
-   * @param {number} orderData.services[].workersRequired - Number of workers required (required, min: 1, max: 10, default: 1)
-   * @param {number} orderData.services[].price - Service price (required, min: 0)
-   * @param {string} [orderData.services[].currency='USD'] - Service currency
-   * @param {Array} [orderData.services[].requirements] - Special equipment, materials, or skills required
-   * @param {string} [orderData.services[].notes] - Service notes or special instructions
+   * @param {string} orderData.services[].inventoryItem - Inventory service ID (required, must be valid ObjectId)
+   * @param {number} [orderData.services[].quantity=1] - Quantity of the service
+   * @param {number} [orderData.services[].customPrice] - Override default price for this service
+   * @param {string} [orderData.services[].specialInstructions] - Special instructions for this service
+   * @param {string} [orderData.services[].notes] - Additional notes about the service
    * 
    * @returns {Promise<Object>} Created order
    */
@@ -196,33 +178,43 @@ class Dispatch9Client {
     }
     if (!orderData.client) throw new Error('client ID is required');
     
+    // Align with backend: order must have content (transportables or services)
+    if (!orderData.hasTransportables && !orderData.hasServices) {
+      throw new Error('Order must have at least transportables or services');
+    }
+
     // Validate conditional requirements
-    if (orderData.hasGoods && (!orderData.items || !Array.isArray(orderData.items) || orderData.items.length === 0)) {
-      throw new Error('items array is required when hasGoods=true');
+    if (orderData.hasTransportables && (!orderData.transportables || !Array.isArray(orderData.transportables) || orderData.transportables.length === 0)) {
+      throw new Error('transportables array is required when hasTransportables=true');
     }
     if (orderData.hasServices && (!orderData.services || !Array.isArray(orderData.services) || orderData.services.length === 0)) {
       throw new Error('services array is required when hasServices=true');
     }
-    if (orderData.hasWorkers && (!orderData.workers || !Array.isArray(orderData.workers) || orderData.workers.length === 0)) {
-      throw new Error('workers array is required when hasWorkers=true');
-    }
     if (orderData.hasServices && !orderData.serviceLocation) {
       throw new Error('serviceLocation is required when hasServices=true');
+    }
+    // When only transportables are present, require either pickup or delivery location
+    if (orderData.hasTransportables && !orderData.hasServices) {
+      if (!orderData.pickupLocation && !orderData.deliveryLocation) {
+        throw new Error('Either pickupLocation or deliveryLocation is required when hasTransportables=true');
+      }
     }
     if (orderData.isRecurring && !orderData.recurringSettings) {
       throw new Error('recurringSettings is required when isRecurring=true');
     }
     
-    // Validate items if provided
-    if (orderData.items && Array.isArray(orderData.items)) {
-      orderData.items.forEach((item, index) => {
-        if (!item.SKU) throw new Error(`items[${index}].SKU is required`);
-        if (!item.itemName) throw new Error(`items[${index}].itemName is required`);
-        if (typeof item.price === 'undefined' || item.price < 0) {
-          throw new Error(`items[${index}].price is required and must be >= 0`);
+    // Validate transportables if provided
+    if (orderData.transportables && Array.isArray(orderData.transportables)) {
+      orderData.transportables.forEach((transportable, index) => {
+        if (!transportable.inventoryItem) throw new Error(`transportables[${index}].inventoryItem is required`);
+        if (!/^[0-9a-fA-F]{24}$/.test(transportable.inventoryItem)) {
+          throw new Error(`transportables[${index}].inventoryItem must be a valid ObjectId (24 character hex string)`);
         }
-        if (!item.quantity || item.quantity < 1) {
-          throw new Error(`items[${index}].quantity is required and must be >= 1`);
+        if (transportable.quantity !== undefined && (transportable.quantity < 1 || !Number.isInteger(transportable.quantity))) {
+          throw new Error(`transportables[${index}].quantity must be a positive integer`);
+        }
+        if (transportable.customPrice !== undefined && transportable.customPrice < 0) {
+          throw new Error(`transportables[${index}].customPrice must be >= 0`);
         }
       });
     }
@@ -230,41 +222,15 @@ class Dispatch9Client {
     // Validate services if provided
     if (orderData.services && Array.isArray(orderData.services)) {
       orderData.services.forEach((service, index) => {
-        if (!service.serviceCode) throw new Error(`services[${index}].serviceCode is required`);
-        if (!service.serviceName) throw new Error(`services[${index}].serviceName is required`);
-        if (!service.category) throw new Error(`services[${index}].category is required`);
-        if (typeof service.category !== 'string') {
-          throw new Error(`services[${index}].category must be a string`);
+        if (!service.inventoryItem) throw new Error(`services[${index}].inventoryItem is required`);
+        if (!/^[0-9a-fA-F]{24}$/.test(service.inventoryItem)) {
+          throw new Error(`services[${index}].inventoryItem must be a valid ObjectId (24 character hex string)`);
         }
-        if (typeof service.price === 'undefined' || service.price < 0) {
-          throw new Error(`services[${index}].price is required and must be >= 0`);
+        if (service.quantity !== undefined && (service.quantity < 1 || !Number.isInteger(service.quantity))) {
+          throw new Error(`services[${index}].quantity must be a positive integer`);
         }
-        
-        // Validate requirements array if provided
-        if (service.requirements !== undefined) {
-          if (typeof service.requirements === 'string') {
-            throw new Error(`services[${index}].requirements must be an array, not a string. If you're passing JSON, parse it first with JSON.parse()`);
-          }
-          if (!Array.isArray(service.requirements)) {
-            throw new Error(`services[${index}].requirements must be an array`);
-          }
-          
-          service.requirements.forEach((req, reqIndex) => {
-            if (typeof req === 'object' && req !== null) {
-              if (!req.type) {
-                throw new Error(`services[${index}].requirements[${reqIndex}].type is required for object requirements`);
-              }
-              if (!['workers', 'tools', 'qualifications', 'equipment'].includes(req.type)) {
-                throw new Error(`services[${index}].requirements[${reqIndex}].type must be one of: workers, tools, qualifications, equipment`);
-              }
-              if (req.type === 'workers') {
-                const workerCount = req.count || req.workers || req.numberOfWorkers;
-                if (!workerCount || workerCount < 1 || workerCount > 10) {
-                  throw new Error(`services[${index}].requirements[${reqIndex}] worker count must be between 1 and 10`);
-                }
-              }
-            }
-          });
+        if (service.customPrice !== undefined && service.customPrice < 0) {
+          throw new Error(`services[${index}].customPrice must be >= 0`);
         }
       });
     }
@@ -279,15 +245,13 @@ class Dispatch9Client {
    * 
    * ALL FIELDS ARE OPTIONAL (but at least one must be provided):
    * @param {string} [updateData.orderNumber] - Custom order number
-   * @param {boolean} [updateData.hasGoods] - Order contains goods/items
+   * @param {boolean} [updateData.hasTransportables] - Order contains transportables (items/people)
    * @param {boolean} [updateData.hasServices] - Order contains services
-   * @param {boolean} [updateData.hasWorkers] - Order requires worker transport
    * @param {number} [updateData.priority] - Order priority (0-10)
    * @param {boolean} [updateData.autoAssign] - Auto-assign to workers
    * @param {string} [updateData.status] - Order status (created, confirmed, in_progress, completed, cancelled, partially_completed)
-   * @param {Array} [updateData.items] - Items array (follows same schema as createOrder)
+   * @param {Array} [updateData.transportables] - Transportables array (follows same schema as createOrder)
    * @param {Array} [updateData.services] - Services array
-   * @param {Array} [updateData.workers] - Workers array
    * @param {string} [updateData.pickupLocation] - Pickup address ID (ObjectId - must be created first via address API)
    * @param {string} [updateData.deliveryLocation] - Delivery address ID (ObjectId - must be created first via address API)
    * @param {string} [updateData.serviceLocation] - Service address ID (ObjectId - must be created first via address API)
@@ -298,35 +262,19 @@ class Dispatch9Client {
    * @param {boolean} [updateData.isRecurring] - Is this a recurring order
    * @param {Object} [updateData.recurringSettings] - Recurring settings
    * 
-   * ITEM SCHEMA (when updating items):
-   * @param {string} updateData.items[].SKU - Item SKU (required)
-   * @param {string} updateData.items[].itemName - Item name (required)
-   * @param {number} updateData.items[].price - Item price (required, min: 0)
-   * @param {number} updateData.items[].quantity - Quantity (required, min: 1)
-   * @param {string} [updateData.items[].category] - Item category
-   * @param {string} [updateData.items[].description] - Item description
-   * @param {string} [updateData.items[].currency='USD'] - Item currency
-   * @param {number} [updateData.items[].weight] - Item weight
-   * @param {string} [updateData.items[].weightUnit='kg'] - Weight unit (kg, lb, g, oz)
-   * @param {number} [updateData.items[].dimensionH] - Height
-   * @param {number} [updateData.items[].dimensionW] - Width  
-   * @param {number} [updateData.items[].dimensionL] - Length
-   * @param {string} [updateData.items[].dimensionUnit='cm'] - Dimension unit (cm, in)
-   * @param {string} [updateData.items[].packaging] - Packaging requirements
-   * @param {string} [updateData.items[].handling] - Handling instructions
-   * @param {string} [updateData.items[].notes] - Item notes
+   * TRANSPORTABLE SCHEMA (when updating transportables):
+   * @param {string} updateData.transportables[].inventoryItem - Inventory item ID (required, must be valid ObjectId)
+   * @param {number} [updateData.transportables[].quantity=1] - Quantity (min: 1)
+   * @param {number} [updateData.transportables[].customPrice] - Override price for this specific order (optional)
+   * @param {string} [updateData.transportables[].specialInstructions] - Special instructions for this transportable
+   * @param {string} [updateData.transportables[].notes] - Additional notes for this transportable
    * 
    * SERVICE SCHEMA (when updating services):
-   * @param {string} updateData.services[].serviceCode - Service code (required)
-   * @param {string} updateData.services[].serviceName - Service name (required)
-   * @param {string} updateData.services[].category - Service category (required): cleaning, maintenance, repair, installation, inspection, other
-   * @param {string} [updateData.services[].description] - Service description
-   * @param {number} [updateData.services[].estimatedDuration=60] - Estimated duration in minutes
-   * @param {number} updateData.services[].workersRequired - Number of workers required (required, min: 1, max: 10, default: 1)
-   * @param {number} updateData.services[].price - Service price (required, min: 0)
-   * @param {string} [updateData.services[].currency='USD'] - Service currency
-   * @param {Array} [updateData.services[].requirements] - Special equipment, materials, or skills required
-   * @param {string} [updateData.services[].notes] - Service notes or special instructions
+   * @param {string} updateData.services[].inventoryItem - Inventory service ID (required, must be valid ObjectId)
+   * @param {number} [updateData.services[].quantity=1] - Quantity of the service
+   * @param {number} [updateData.services[].customPrice] - Override default price for this service
+   * @param {string} [updateData.services[].specialInstructions] - Special instructions for this service
+   * @param {string} [updateData.services[].notes] - Additional notes about the service
    * 
    * @returns {Promise<Object>} Updated order
    */
@@ -347,16 +295,18 @@ class Dispatch9Client {
       throw new Error('status must be one of: created, confirmed, in_progress, completed, cancelled, partially_completed');
     }
     
-    // Validate items if provided
-    if (updateData.items && Array.isArray(updateData.items)) {
-      updateData.items.forEach((item, index) => {
-        if (!item.SKU) throw new Error(`items[${index}].SKU is required`);
-        if (!item.itemName) throw new Error(`items[${index}].itemName is required`);
-        if (typeof item.price === 'undefined' || item.price < 0) {
-          throw new Error(`items[${index}].price is required and must be >= 0`);
+    // Validate transportables if provided
+    if (updateData.transportables && Array.isArray(updateData.transportables)) {
+      updateData.transportables.forEach((transportable, index) => {
+        if (!transportable.inventoryItem) throw new Error(`transportables[${index}].inventoryItem is required`);
+        if (!/^[0-9a-fA-F]{24}$/.test(transportable.inventoryItem)) {
+          throw new Error(`transportables[${index}].inventoryItem must be a valid ObjectId (24 character hex string)`);
         }
-        if (!item.quantity || item.quantity < 1) {
-          throw new Error(`items[${index}].quantity is required and must be >= 1`);
+        if (transportable.quantity !== undefined && (transportable.quantity < 1 || !Number.isInteger(transportable.quantity))) {
+          throw new Error(`transportables[${index}].quantity must be a positive integer`);
+        }
+        if (transportable.customPrice !== undefined && transportable.customPrice < 0) {
+          throw new Error(`transportables[${index}].customPrice must be >= 0`);
         }
       });
     }
@@ -364,41 +314,15 @@ class Dispatch9Client {
     // Validate services if provided
     if (updateData.services && Array.isArray(updateData.services)) {
       updateData.services.forEach((service, index) => {
-        if (!service.serviceCode) throw new Error(`services[${index}].serviceCode is required`);
-        if (!service.serviceName) throw new Error(`services[${index}].serviceName is required`);
-        if (!service.category) throw new Error(`services[${index}].category is required`);
-        if (typeof service.category !== 'string') {
-          throw new Error(`services[${index}].category must be a string`);
+        if (!service.inventoryItem) throw new Error(`services[${index}].inventoryItem is required`);
+        if (!/^[0-9a-fA-F]{24}$/.test(service.inventoryItem)) {
+          throw new Error(`services[${index}].inventoryItem must be a valid ObjectId (24 character hex string)`);
         }
-        if (typeof service.price === 'undefined' || service.price < 0) {
-          throw new Error(`services[${index}].price is required and must be >= 0`);
+        if (service.quantity !== undefined && (service.quantity < 1 || !Number.isInteger(service.quantity))) {
+          throw new Error(`services[${index}].quantity must be a positive integer`);
         }
-        
-        // Validate requirements array if provided
-        if (service.requirements !== undefined) {
-          if (typeof service.requirements === 'string') {
-            throw new Error(`services[${index}].requirements must be an array, not a string. If you're passing JSON, parse it first with JSON.parse()`);
-          }
-          if (!Array.isArray(service.requirements)) {
-            throw new Error(`services[${index}].requirements must be an array`);
-          }
-          
-          service.requirements.forEach((req, reqIndex) => {
-            if (typeof req === 'object' && req !== null) {
-              if (!req.type) {
-                throw new Error(`services[${index}].requirements[${reqIndex}].type is required for object requirements`);
-              }
-              if (!['workers', 'tools', 'qualifications', 'equipment'].includes(req.type)) {
-                throw new Error(`services[${index}].requirements[${reqIndex}].type must be one of: workers, tools, qualifications, equipment`);
-              }
-              if (req.type === 'workers') {
-                const workerCount = req.count || req.workers || req.numberOfWorkers;
-                if (!workerCount || workerCount < 1 || workerCount > 10) {
-                  throw new Error(`services[${index}].requirements[${reqIndex}] worker count must be between 1 and 10`);
-                }
-              }
-            }
-          });
+        if (service.customPrice !== undefined && service.customPrice < 0) {
+          throw new Error(`services[${index}].customPrice must be >= 0`);
         }
       });
     }
@@ -411,7 +335,7 @@ class Dispatch9Client {
    * @param {string} orderId - Order ID (required, must be valid ObjectId)
    * @param {Object} [options={}] - Query options (all optional)
    * @param {string} [options.populate] - Comma-separated list of fields to populate
-   *   Available fields: client, pickupLocation, deliveryLocation, serviceLocation, workers.worker
+   *   Available fields: client, pickupLocation, deliveryLocation, serviceLocation, jobs
    * @param {boolean} [options.includeJobs] - Include associated jobs in response
    * 
    * @returns {Promise<Object>} Order details
@@ -523,7 +447,7 @@ class Dispatch9Client {
    * 
    * @param {Object} [clientData.orderSettings] - Order settings
    * @param {boolean} [clientData.orderSettings.autoAccept=false] - Auto-accept orders
-   * @param {boolean} [clientData.orderSettings.autoAssign=false] - Auto-assign workers
+   * @param {boolean} [clientData.orderSettings.autoAssign=false] - Auto-assign orders to workers
    * @param {number} [clientData.orderSettings.maxOrdersPerHour=50] - Max orders per hour (min: 1)
    * @param {number} [clientData.orderSettings.preparationTime=15] - Preparation time in minutes (min: 1)
    * @param {number} [clientData.orderSettings.deliveryRadius=10] - Delivery radius (min: 0)
@@ -671,7 +595,7 @@ class Dispatch9Client {
    * 
    * @param {Object} [updateData.orderSettings] - Order settings
    * @param {boolean} [updateData.orderSettings.autoAccept] - Auto-accept orders
-   * @param {boolean} [updateData.orderSettings.autoAssign] - Auto-assign workers
+   * @param {boolean} [updateData.orderSettings.autoAssign] - Auto-assign orders to workers
    * @param {number} [updateData.orderSettings.maxOrdersPerHour] - Max orders per hour (min: 1)
    * @param {number} [updateData.orderSettings.preparationTime] - Preparation time (min: 1)
    * @param {number} [updateData.orderSettings.deliveryRadius] - Delivery radius (min: 0)
@@ -1027,6 +951,253 @@ class Dispatch9Client {
     } catch {
       return false;
     }
+  }
+
+  // ==========================================
+  // BOOKING / ROUTE / ADDRESS UTILITIES
+  // ==========================================
+
+  /**
+   * Get business rules for booking/validation
+   * @returns {Promise<any>} Business rules payload
+   */
+  async getBusinessRules() {
+    return this._get('/v1/route-assistant/business-rules');
+  }
+
+  /**
+   * Validate an assignment or booking window against business rules
+   * @param {Object} data - Validation payload
+   * @returns {Promise<any>} Validation result
+   */
+  async validateAssignment(data) {
+    if (!data || typeof data !== 'object') {
+      throw new Error('validation data is required');
+    }
+    return this._post('/v1/business-rules/validate-assignment', data);
+  }
+
+  /**
+   * Get OSRM route (duration/distance) through backend proxy
+   * @param {[number, number]} fromCoords - [lat, lng]
+   * @param {[number, number]} toCoords - [lat, lng]
+   * @returns {Promise<{success:boolean,type:string,distance?:number,duration?:number}>}
+   */
+  async getOSRMRoute(fromCoords, toCoords) {
+    if (!Array.isArray(fromCoords) || !Array.isArray(toCoords)) {
+      throw new Error('fromCoords and toCoords must be [lat, lng] arrays');
+    }
+    return this._post('/v1/route-assistant/osrm-route', { fromCoords, toCoords });
+  }
+
+  /**
+   * Forward geocode an address string
+   * @param {Object} params - { address: string } or legacy { query: string }
+   * @returns {Promise<any>} Geocode results
+   */
+  async geocodeForward(params) {
+    if (!params || (!params.address && !params.query)) {
+      throw new Error('geocodeForward requires { address }');
+    }
+    const address = params.address || params.query;
+    return this._post('/v1/addresses/geocode/forward', { address });
+  }
+
+  /**
+   * Reverse geocode coordinates
+   * @param {Object} params - { lat: number, lng: number }
+   * @returns {Promise<any>} Reverse geocode result
+   */
+  async geocodeReverse(params) {
+    if (!params || typeof params.lat !== 'number' || typeof params.lng !== 'number') {
+      throw new Error('geocodeReverse requires { lat, lng }');
+    }
+    const { lat, lng } = params;
+    return this._post('/v1/addresses/geocode/reverse', { lat, lng });
+  }
+
+  /**
+   * Suggest booking slots across workers for a target location and horizon.
+   * The caller provides only location, duration and horizon; this method fetches
+   * workers and computes candidate slots per worker.
+   *
+   * @param {Object} params
+   * @param {{ lat:number, lng:number } | { query:string }} params.location - Coordinates or a free-text query
+   * @param {number} params.durationMinutes - Booking duration in minutes (>= 15)
+   * @param {number} [params.horizonDays=1] - Days to search from today (1,2,7,14)
+   * @param {number} [params.stepMinutes=15] - Slot stepping granularity (15/30/60)
+   * @param {Date|string|number} [params.startDay=new Date()] - Day to start search (defaults to today)
+   * @param {number} [params.maxSlotsPerWorker=9] - Cap suggestions per worker across horizon
+   * @returns {Promise<Array<{ workerId:string, workerName:string, slots:Array<{ start:string, end:string, travelMinutes:number, travelKm?:number }> }>>}
+   */
+  async suggestBookingSlots(params) {
+    if (!params || !params.location || typeof params.durationMinutes !== 'number') {
+      throw new Error('suggestBookingSlots requires { location, durationMinutes }');
+    }
+
+    const horizonDays = Math.max(1, Number(params.horizonDays || 1));
+    const stepMinutes = Math.max(5, Number(params.stepMinutes || 15));
+    const maxSlotsPerWorker = Math.max(1, Number(params.maxSlotsPerWorker || 9));
+    const baseDay = this.#ensureDate(params.startDay || new Date());
+
+    // Resolve target coordinates
+    let targetLatLng;
+    if ('lat' in params.location && 'lng' in params.location) {
+      targetLatLng = [params.location.lat, params.location.lng];
+    } else if ('query' in params.location && params.location.query) {
+      const fwd = await this.geocodeForward({ query: params.location.query });
+      const best = fwd?.results?.[0] || fwd?.data?.results?.[0] || fwd?.data?.data?.[0];
+      const coords = best?.geometry?.location?.coordinates || best?.location?.coordinates;
+      if (Array.isArray(coords) && coords.length >= 2) {
+        // Most backends store [lng, lat]
+        targetLatLng = [coords[1], coords[0]];
+      } else if (
+        typeof best?.geometry?.location?.lat === 'number' &&
+        typeof best?.geometry?.location?.lng === 'number'
+      ) {
+        // Google Geocoding format
+        targetLatLng = [best.geometry.location.lat, best.geometry.location.lng];
+      } else if (typeof best?.lat === 'number' && typeof best?.lng === 'number') {
+        // Flat lat/lng fallback
+        targetLatLng = [best.lat, best.lng];
+      } else {
+        throw new Error('Could not resolve geocoding coordinates from query');
+      }
+    } else {
+      throw new Error('location must have {lat,lng} or {query}');
+    }
+
+    // Fetch workers (internal use; not exposed as public method)
+    let workers = [];
+    try {
+      const res = await this._get('/v1/workers', { limit: 1000 });
+      workers = res?.results || res || [];
+    } catch (_) {
+      workers = [];
+    }
+
+    const suggestions = [];
+    const [tLat, tLng] = targetLatLng;
+
+    for (let d = 0; d < horizonDays; d++) {
+      const day = new Date(baseDay);
+      day.setHours(0, 0, 0, 0);
+      day.setDate(day.getDate() + d);
+      const dayName = this.#getDayName(day);
+      const dayStart = new Date(day);
+      const dayEnd = new Date(day);
+      dayEnd.setHours(23, 59, 59, 999);
+
+      for (const w of workers) {
+        const workerId = w.id || w._id;
+        const workerName = `${w.firstName || w.name || ''} ${w.lastName || ''}`.trim() || 'Worker';
+        const entry = suggestions.find(s => s.workerId === workerId) || (() => { const e = { workerId, workerName, slots: [] }; suggestions.push(e); return e; })();
+        if (entry.slots.length >= maxSlotsPerWorker) continue;
+
+        // Travel time from current worker location to target
+        let travelMinutes = 0;
+        let travelKm;
+        try {
+          const coords = w?.location?.coordinates;
+          if (Array.isArray(coords) && coords.length >= 2) {
+            // backend typically stores [lng, lat]
+            const route = await this.getOSRMRoute([coords[1], coords[0]], [tLat, tLng]);
+            if (route && (route.duration || route.data?.data?.duration)) {
+              const dur = route.duration ?? route.data?.data?.duration;
+              const dist = route.distance ?? route.data?.data?.distance;
+              travelMinutes = Math.ceil((dur || 0) / 60);
+              if (typeof dist === 'number') travelKm = Math.round((dist / 1000) * 10) / 10;
+            }
+          }
+        } catch (_) {}
+
+        // Build busy windows (jobs + breaks) intersecting the day
+        const busy = [];
+        (w.jobs || []).forEach(job => {
+          const jsRaw = job.completeAfter || job.order?.completeAfter;
+          const jeRaw = job.completeBefore || job.order?.completeBefore;
+          if (!jsRaw || !jeRaw) return;
+          const js = this.#ensureDate(jsRaw);
+          const je = this.#ensureDate(jeRaw);
+          if (js <= dayEnd && je >= dayStart) busy.push({ start: js, end: je });
+        });
+        (w.preferences?.breakTimes || []).forEach(br => {
+          const bs = this.#ensureDate(br.from);
+          const be = this.#ensureDate(br.to);
+          if (bs <= dayEnd && be >= dayStart) busy.push({ start: bs, end: be });
+        });
+        busy.sort((a, b) => a.start.getTime() - b.start.getTime());
+        const merged = [];
+        for (const wv of busy) {
+          const last = merged[merged.length - 1];
+          if (!last || wv.start > last.end) merged.push({ ...wv });
+          else if (wv.end > last.end) last.end = wv.end;
+        }
+
+        // Shifts for that day
+        const shifts = (w.shifts || [])
+          .filter(s => (s.day || '').toLowerCase() === dayName)
+          .map(s => ({ start: this.#ensureDate(s.from), end: this.#ensureDate(s.to) }));
+
+        for (const shift of shifts) {
+          if (entry.slots.length >= maxSlotsPerWorker) break;
+          let cursor = new Date(Math.max(shift.start.getTime(), dayStart.getTime()));
+
+          // Free windows between busy blocks
+          for (const b of merged) {
+            if (b.end <= shift.start || b.start >= shift.end) continue;
+            const freeStart = new Date(cursor);
+            const freeEnd = new Date(Math.min(b.start.getTime(), shift.end.getTime()));
+            // Generate stepped slots within free window
+            if (freeEnd.getTime() - freeStart.getTime() >= 5 * 60 * 1000) {
+              let step = new Date(freeStart);
+              while (
+                step.getTime() + (params.durationMinutes + travelMinutes) * 60 * 1000 <= freeEnd.getTime()
+              ) {
+                const startSlot = new Date(step.getTime() + travelMinutes * 60 * 1000);
+                const endSlot = new Date(startSlot.getTime() + params.durationMinutes * 60 * 1000);
+                entry.slots.push({ start: startSlot.toISOString(), end: endSlot.toISOString(), travelMinutes, travelKm });
+                step = new Date(step.getTime() + stepMinutes * 60 * 1000);
+                if (entry.slots.length >= maxSlotsPerWorker) break;
+              }
+            }
+            cursor = new Date(Math.max(cursor.getTime(), b.end.getTime()));
+            if (entry.slots.length >= maxSlotsPerWorker) break;
+          }
+
+          // Tail window after last busy until shift end
+          if (entry.slots.length < maxSlotsPerWorker && cursor < shift.end) {
+            let step = new Date(cursor);
+            while (
+              step.getTime() + (params.durationMinutes + travelMinutes) * 60 * 1000 <= shift.end.getTime()
+            ) {
+              const startSlot = new Date(step.getTime() + travelMinutes * 60 * 1000);
+              const endSlot = new Date(startSlot.getTime() + params.durationMinutes * 60 * 1000);
+              entry.slots.push({ start: startSlot.toISOString(), end: endSlot.toISOString(), travelMinutes, travelKm });
+              step = new Date(step.getTime() + stepMinutes * 60 * 1000);
+              if (entry.slots.length >= maxSlotsPerWorker) break;
+            }
+          }
+        }
+      }
+    }
+
+    return suggestions;
+  }
+
+  // -------- Private helpers --------
+  #ensureDate(input) {
+    if (input instanceof Date) return input;
+    if (typeof input === 'number') return new Date(input > 9999999999 ? input : input * 1000);
+    if (typeof input === 'string') {
+      const d = new Date(input);
+      if (!isNaN(d.getTime())) return d;
+    }
+    return new Date();
+  }
+
+  #getDayName(date) {
+    return date.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
   }
 }
 

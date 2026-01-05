@@ -35,50 +35,33 @@ export interface AddressInput {
   };
 }
 
-export interface Item {
-  SKU: string;
-  itemName: string;
-  category?: string;
-  description?: string;
-  price: number;
-  currency?: string;
-  quantity: number;
-  weight?: number;
-  weightUnit?: 'kg' | 'lb' | 'g' | 'oz';
-  dimensionH?: number;
-  dimensionW?: number;
-  dimensionL?: number;
-  dimensionUnit?: 'cm' | 'in';
-  packaging?: string;
-  handling?: string;
+export interface Transportable {
+  inventoryItem: string; // ObjectId reference to inventory item
+  quantity?: number;
+  customPrice?: number;
+  specialInstructions?: string;
   notes?: string;
-  status?: {
+  itemStatus?: {
     isCollected?: boolean;
     isMissing?: boolean;
     isDamaged?: boolean;
     isReturned?: boolean;
+    deliveredQuantity?: number;
   };
-  deliveredQuantity?: number;
+  personStatus?: {
+    isPickedUp?: boolean;
+    isDroppedOff?: boolean;
+    isNoShow?: boolean;
+  };
 }
 
 export interface Service {
-  serviceCode: string;
-  serviceName: string;
-  category: string;
-  description?: string;
-  estimatedDuration?: number;
-  price: number;
-  currency?: string;
-  requirements?: Array<string | {
-    type: 'workers' | 'tools' | 'qualifications' | 'equipment';
-    count?: number;
-    workers?: number;
-    numberOfWorkers?: number;
-    description?: string;
-    mandatory?: boolean;
-  }>;
+  inventoryItem: string; // ObjectId reference to inventory service
+  quantity?: number;
+  customPrice?: number;
+  specialInstructions?: string;
   notes?: string;
-  status?: {
+  serviceStatus?: {
     isCompleted?: boolean;
     isSkipped?: boolean;
     needsReschedule?: boolean;
@@ -184,18 +167,16 @@ export interface Order {
   orderCurrency: string;
   isPaid: boolean;
   client: string;
-  hasGoods: boolean;
+  hasTransportables: boolean;
   hasServices: boolean;
-  hasWorkers: boolean;
   priority: number;
   autoAssign: boolean;
   manualAssignWorker?: string;
   status: 'created' | 'assigned' | 'in_progress' | 'completed' | 'failed' | 'partially_completed';
   completeAfter?: number;
   completeBefore?: number;
-  items?: Item[];
+  transportables?: Transportable[];
   services?: Service[];
-  workers?: any[];
   pickupLocation?: string;
   deliveryLocation?: string;
   serviceLocation?: string;
@@ -218,18 +199,16 @@ export interface OrderInput {
   orderTotal: number;
   orderCurrency?: string;
   isPaid?: boolean;
-  hasGoods?: boolean;
+  hasTransportables?: boolean;
   hasServices?: boolean;
-  hasWorkers?: boolean;
   priority?: number;
   autoAssign?: boolean;
   manualAssignWorker?: string;
   status?: 'created' | 'assigned' | 'in_progress' | 'completed' | 'failed' | 'partially_completed';
   completeAfter?: number;
   completeBefore?: number;
-  items?: Item[];
+  transportables?: Transportable[];
   services?: Service[];
-  workers?: any[];
   pickupLocation?: string;
   deliveryLocation?: string;
   serviceLocation?: string;
@@ -252,7 +231,7 @@ export interface DeliveryOrderInput {
   priority?: number;
   pickupAddress: AddressInput;
   deliveryAddress: AddressInput;
-  items: Item[];
+  transportables: Transportable[];
   specialInstructions?: string;
   customerNotes?: string;
 }
@@ -437,6 +416,25 @@ export class Dispatch9Client {
   createWebhook(webhookData: any): Promise<any>;
   updateWebhook(webhookId: string, updateData: any): Promise<any>;
   deleteWebhook(webhookId: string): Promise<void>;
+
+  // Booking / Routes / Geocoding
+  getBusinessRules(): Promise<any>;
+  validateAssignment(data: any): Promise<any>;
+  getOSRMRoute(fromCoords: [number, number], toCoords: [number, number]): Promise<{ success: boolean; type: string; distance?: number; duration?: number }>;
+  geocodeForward(params: { query: string }): Promise<any>;
+  geocodeReverse(params: { lat: number; lng: number }): Promise<any>;
+  suggestBookingSlots(params: {
+    location: { lat: number; lng: number } | { query: string };
+    durationMinutes: number;
+    horizonDays?: number;
+    stepMinutes?: number;
+    startDay?: Date | string | number;
+    maxSlotsPerWorker?: number;
+  }): Promise<Array<{
+    workerId: string;
+    workerName: string;
+    slots: Array<{ start: string; end: string; travelMinutes: number; travelKm?: number }>;
+  }>>;
 }
 
 export function createClient(config: Dispatch9Config): Dispatch9Client;

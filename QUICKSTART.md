@@ -10,7 +10,7 @@ npm install @dispatch9/client-sdk
 
 ## 🔑 Get Your API Key
 
-1. Go to [Dispatch9 Dashboard](https://app.dispatch9.com/settings/api-keys)
+1. Go to [Dispatch9 Dashboard](https://dispatch9.com/settings/api-keys)
 2. Click "Create New API Key"
 3. Choose permissions (start with "Read-Only SDK Access" for testing)
 4. Copy the generated key
